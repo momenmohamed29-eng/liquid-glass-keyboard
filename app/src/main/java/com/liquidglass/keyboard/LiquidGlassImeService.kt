@@ -1,190 +1,166 @@
 package com.liquidglass.keyboard
 
-import android.content.ClipDescription
-import android.content.ClipboardManager
-import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
-import android.text.InputType
-import android.view.KeyEvent
+import android.os.Build
+import android.view.Gravity
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.widget.Button
+import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 
 class LiquidGlassImeService : InputMethodService() {
 
-    private var isArabicLayout = true
-    private var isShifted = false
-    private var isSensitiveField = false
-    private var rootKeyboardView: View? = null
-    private var suggestionChip: TextView? = null
-    private var clipboardChip: TextView? = null
-    private var statusBadge: TextView? = null
+    private var isArabic = true
+    private var isShift = false
+    private lateinit var rootView: LinearLayout
 
-    private val arabicRows = listOf(
-        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"),
-        listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"),
-        listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ")
-    )
+    private val arRow1 = listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د")
+    private val arRow2 = listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط")
+    private val arRow3 = listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ")
 
-    private val englishRows = listOf(
-        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
-        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
-        listOf("z", "x", "c", "v", "b", "n", "m")
-    )
+    private val enRow1 = listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p")
+    private val enRow2 = listOf("a", "s", "d", "f", "g", "h", "j", "k", "l")
+    private val enRow3 = listOf("z", "x", "c", "v", "b", "n", "m")
 
     override fun onCreateInputView(): View {
-        val view = layoutInflater.inflate(R.layout.keyboard_liquid_glass, null)
-        rootKeyboardView = view
+        window?.window?.apply {
+            addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            setBackgroundDrawableResource(android.R.color.transparent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setBackgroundBlurRadius(28)
+            }
+        }
+        window?.window?.decorView?.setBackgroundColor(Color.TRANSPARENT)
 
-        suggestionChip = view.findViewById(R.id.tv_suggestion_chip)
-        clipboardChip = view.findViewById(R.id.tv_clipboard_chip)
-        statusBadge = view.findViewById(R.id.tv_ime_mode_badge)
-
-        applyThemeMode()
-        buildKeyRows(view)
-        bindUtilityKeys(view)
-        refreshClipboardChip()
-
-        return view
+        rootView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8, 12, 8, 18)
+            setBackgroundColor(Color.parseColor("#26000000"))
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        rebuildKeys()
+        return rootView
     }
 
-    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+    override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        val variation = info?.inputType?.and(InputType.TYPE_MASK_VARIATION) ?: 0
-        isSensitiveField =
-            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-                variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-
-        applyThemeMode()
-        refreshClipboardChip()
+        window?.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        window?.window?.decorView?.setBackgroundColor(Color.TRANSPARENT)
     }
 
-    private fun applyThemeMode() {
-        val prefs = getSharedPreferences("liquid_glass_prefs", MODE_PRIVATE)
-        val liteMode = prefs.getBoolean("lite_mode", false)
-        val zeroSensitive = prefs.getBoolean("zero_sensitive_capture", true)
+    private fun rebuildKeys() {
+        rootView.removeAllViews()
 
-        rootKeyboardView?.setBackgroundResource(
-            if (liteMode) R.drawable.bg_lite_keyboard else R.drawable.bg_liquid_glass_keyboard
-        )
+        val r1 = if (isArabic) arRow1 else enRow1.map { if (isShift) it.uppercase() else it }
+        val r2 = if (isArabic) arRow2 else enRow2.map { if (isShift) it.uppercase() else it }
+        val r3 = if (isArabic) arRow3 else enRow3.map { if (isShift) it.uppercase() else it }
 
-        statusBadge?.text = when {
-            isSensitiveField && zeroSensitive -> "🔒 Zero-OTP"
-            liteMode -> "⚡ Lite"
-            else -> "✨ Glass"
-        }
+        rootView.addView(buildCharRow(r1))
+        rootView.addView(buildCharRow(r2))
+        rootView.addView(buildThirdRow(r3))
+        rootView.addView(buildBottomRow())
     }
 
-    private fun buildKeyRows(root: View) {
-        val row1 = root.findViewById<LinearLayout>(R.id.row_keys_1)
-        val row2 = root.findViewById<LinearLayout>(R.id.row_keys_2)
-        val row3 = root.findViewById<LinearLayout>(R.id.row_keys_3)
-
-        val rows = if (isArabicLayout) arabicRows else englishRows
-        populateRow(row1, rows[0])
-        populateRow(row2, rows[1])
-        populateRow(row3, rows[2])
-
-        root.layoutDirection = if (isArabicLayout) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-    }
-
-    private fun populateRow(container: LinearLayout, keys: List<String>) {
-        container.removeAllViews()
-        val prefs = getSharedPreferences("liquid_glass_prefs", MODE_PRIVATE)
-        val liteMode = prefs.getBoolean("lite_mode", false)
-
-        for (rawKey in keys) {
-            val label = if (!isArabicLayout && isShifted) rawKey.uppercase() else rawKey
-            val keyBtn = Button(this).apply {
-                text = label
-                textSize = 16f
-                setTextColor(0xFFFFFFFF.toInt())
-                isAllCaps = false
-                minWidth = 0
-                minimumWidth = 0
-                setPadding(0, 0, 0, 0)
-                setBackgroundResource(if (liteMode) R.drawable.bg_lite_key else R.drawable.bg_glass_key)
-                layoutParams = LinearLayout.LayoutParams(0, dpToPx(46), 1f).apply {
-                    marginStart = dpToPx(2)
-                    marginEnd = dpToPx(2)
-                }
-                setOnClickListener {
+    private fun buildCharRow(keys: List<String>): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = 10 }
+            keys.forEach { label ->
+                addView(makeKey(label, 1f, "#38FFFFFF", Color.WHITE) {
                     currentInputConnection?.commitText(label, 1)
-                    suggestionChip?.text = if (isArabicLayout) "المقترحات: جاهز" else "Suggestions: Ready"
-                }
-            }
-            container.addView(keyBtn)
-        }
-    }
-
-    private fun bindUtilityKeys(root: View) {
-        root.findViewById<Button>(R.id.btn_shift).setOnClickListener {
-            if (!isArabicLayout) {
-                isShifted = !isShifted
-                buildKeyRows(root)
-            }
-        }
-
-        root.findViewById<Button>(R.id.btn_lang).setOnClickListener {
-            isArabicLayout = !isArabicLayout
-            isShifted = false
-            buildKeyRows(root)
-        }
-
-        root.findViewById<Button>(R.id.btn_space).setOnClickListener {
-            currentInputConnection?.commitText(" ", 1)
-        }
-
-        root.findViewById<Button>(R.id.btn_backspace).setOnClickListener {
-            val ic = currentInputConnection ?: return@setOnClickListener
-            val selected = ic.getSelectedText(0)
-            if (!selected.isNullOrEmpty()) {
-                ic.commitText("", 1)
-            } else {
-                ic.deleteSurroundingText(1, 0)
-            }
-        }
-
-        root.findViewById<Button>(R.id.btn_enter).setOnClickListener {
-            val ic = currentInputConnection ?: return@setOnClickListener
-            if (!ic.performEditorAction(EditorInfo.IME_ACTION_SEND)) {
-                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
-            }
-        }
-
-        clipboardChip?.setOnClickListener {
-            if (isSensitiveField) return@setOnClickListener
-            val clipText = getClipboardText()
-            if (!clipText.isNullOrEmpty()) {
-                currentInputConnection?.commitText(clipText, 1)
+                })
             }
         }
     }
 
-    private fun refreshClipboardChip() {
-        val prefs = getSharedPreferences("liquid_glass_prefs", MODE_PRIVATE)
-        val zeroSensitive = prefs.getBoolean("zero_sensitive_capture", true)
-        if (isSensitiveField && zeroSensitive) {
-            clipboardChip?.text = "حافظة محمية"
-            return
+    private fun buildThirdRow(keys: List<String>): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = 10 }
+
+            if (!isArabic) {
+                addView(makeKey(if (isShift) "⇧" else "↑", 1.3f, "#4DFFFFFF", Color.WHITE) {
+                    isShift = !isShift
+                    rebuildKeys()
+                })
+            }
+
+            keys.forEach { label ->
+                addView(makeKey(label, 1f, "#38FFFFFF", Color.WHITE) {
+                    currentInputConnection?.commitText(label, 1)
+                })
+            }
+
+            addView(makeKey("⌫", 1.45f, "#59FFFFFF", Color.WHITE) {
+                currentInputConnection?.deleteSurroundingText(1, 0)
+            })
         }
-        val text = getClipboardText()
-        clipboardChip?.text = if (text.isNullOrEmpty()) "الحافظة فارغة" else "لصق: ${text.take(18)}"
     }
 
-    private fun getClipboardText(): String? {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = cm.primaryClip ?: return null
-        if (clip.description?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true && clip.itemCount > 0) {
-            return clip.getItemAt(0).coerceToText(this)?.toString()
+    private fun buildBottomRow(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+
+            addView(makeKey("?123", 1.25f, "#40FFFFFF", Color.WHITE) {
+                currentInputConnection?.commitText("،", 1)
+            })
+            addView(makeKey(if (isArabic) "EN" else "AR", 1.2f, "#40FFFFFF", Color.WHITE) {
+                isArabic = !isArabic
+                isShift = false
+                rebuildKeys()
+            })
+            addView(makeKey(if (isArabic) "العربية" else "English", 3.6f, "#33FFFFFF", Color.WHITE) {
+                currentInputConnection?.commitText(" ", 1)
+            })
+            addView(makeKey("↵", 1.35f, "#66FFFFFF", Color.WHITE) {
+                currentInputConnection?.sendKeyEvent(
+                    android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER)
+                )
+            })
         }
-        return null
     }
 
-    private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
+    private fun makeKey(
+        label: String,
+        weight: Float,
+        bgHex: String,
+        textColor: Int,
+        onClick: () -> Unit
+    ): TextView {
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 18f
+            setColor(Color.parseColor(bgHex))
+            setStroke(1, Color.parseColor("#55FFFFFF"))
+        }
+        return TextView(this).apply {
+            text = label
+            setTextColor(textColor)
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = bg
+            layoutParams = LinearLayout.LayoutParams(0, 128, weight).apply {
+                setMargins(5, 0, 5, 0)
+            }
+            setOnClickListener { onClick() }
+        }
+    }
 }
