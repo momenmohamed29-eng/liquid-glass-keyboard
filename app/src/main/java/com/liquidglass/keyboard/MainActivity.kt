@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
-import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -36,7 +35,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 26f
         }
         val subtitle = TextView(this).apply {
-            text = "إعدادات الكيبورد الزجاجي: الارتفاع، الشفافية، الأرقام، والاهتزاز"
+            text = "إعدادات الكيبورد الزجاجي: الارتفاع، الشفافية، الأرقام، الاهتزاز، والأيقونة"
             setTextColor(Color.parseColor("#A7B4C9"))
             textSize = 14f
             setPadding(0, 10, 0, 32)
@@ -134,6 +133,31 @@ class MainActivity : AppCompatActivity() {
         })
         root.addView(makeSwitch("اهتزاز اللمس والمسح المطوّل", KeyboardPrefs.isHapticEnabled(this)) {
             KeyboardPrefs.setHapticEnabled(this, it)
+        })
+
+        val iconStatus = TextView(this).apply {
+            setTextColor(Color.parseColor("#BAE6FD"))
+            textSize = 15f
+            setPadding(0, 28, 0, 12)
+        }
+        fun refreshIconStatus() {
+            val current = AppIconManager.currentIcon(this)
+            iconStatus.text = "أيقونة التطبيق الحالية: ${current.name}"
+        }
+        refreshIconStatus()
+        root.addView(iconStatus)
+
+        root.addView(makeActionButton("أيقونة Liquid Glass") {
+            AppIconManager.applyIcon(this, AppIconManager.IconStyle.GLASS)
+            refreshIconStatus()
+        })
+        root.addView(makeActionButton("أيقونة داكنة (Dark)") {
+            AppIconManager.applyIcon(this, AppIconManager.IconStyle.DARK)
+            refreshIconStatus()
+        })
+        root.addView(makeActionButton("أيقونة نيون (Neon)") {
+            AppIconManager.applyIcon(this, AppIconManager.IconStyle.NEON)
+            refreshIconStatus()
         })
 
         scroll.addView(root)
