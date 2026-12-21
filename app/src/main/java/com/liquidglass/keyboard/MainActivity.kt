@@ -1,61 +1,172 @@
 package com.liquidglass.keyboard
 
-import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val layout = LinearLayout(this).apply {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#070A10"))
+            isFillViewport = true
+        }
+
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0B0F17"))
-            setPadding(48, 48, 48, 48)
+            setPadding(40, 64, 40, 64)
         }
 
         val title = TextView(this).apply {
             text = "Liquid Glass Keyboard"
             setTextColor(Color.WHITE)
-            textSize = 24f
-            gravity = Gravity.CENTER
+            textSize = 26f
         }
-
         val subtitle = TextView(this).apply {
-            text = "فعّل الكيبورد من الإعدادات ثم اختره كلوحة مفاتيح افتراضية"
-            setTextColor(Color.parseColor("#B8C4D9"))
+            text = "إعدادات الكيبورد الزجاجي: الارتفاع، الشفافية، الأرقام، والاهتزاز"
+            setTextColor(Color.parseColor("#A7B4C9"))
             textSize = 14f
-            gravity = Gravity.CENTER
-            setPadding(0, 20, 0, 48)
+            setPadding(0, 10, 0, 32)
         }
+        root.addView(title)
+        root.addView(subtitle)
 
-        val openSettingsBtn = Button(this).apply {
-            text = "فتح إعدادات الكيبورد"
-            setOnClickListener {
-                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        root.addView(makeActionButton("1. تفعيل الكيبورد من الإعدادات") {
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        })
+        root.addView(makeActionButton("2. اختيار Liquid Glass كلوحة افتراضية") {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
+        })
+
+        val heightValue = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setPadding(0, 28, 0, 8)
+        }
+        val heightSeek = SeekBar(this).apply {
+            max = 32
+            progress = KeyboardPrefs.getKeyHeightDp(this@MainActivity) - 42
+        }
+        fun refreshHeightLabel() {
+            val dp = heightSeek.progress + 42
+            heightValue.text = "ارتفاع المفاتيح: ${dp}dp"
+        }
+        refreshHeightLabel()
+        heightSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                KeyboardPrefs.setKeyHeightDp(this@MainActivity, progress + 42)
+                refreshHeightLabel()
             }
-        }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        root.addView(heightValue)
+        root.addView(heightSeek)
 
-        val pickerBtn = Button(this).apply {
-            text = "اختيار لوحة المفاتيح"
-            setOnClickListener {
-                val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                imm.showInputMethodPicker()
+        val opacityValue = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setPadding(0, 24, 0, 8)
+        }
+        val opacitySeek = SeekBar(this).apply {
+            max = 140
+            progress = KeyboardPrefs.getGlassOpacity(this@MainActivity)
+        }
+        fun refreshOpacityLabel() {
+            val pct = (opacitySeek.progress * 100) / 255
+            opacityValue.text = "كثافة الزجاج (الشفافية): ${pct}%"
+        }
+        refreshOpacityLabel()
+        opacitySeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                KeyboardPrefs.setGlassOpacity(this@MainActivity, progress)
+                refreshOpacityLabel()
             }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        root.addView(opacityValue)
+        root.addView(opacitySeek)
+
+        val blurValue = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setPadding(0, 24, 0, 8)
         }
+        val blurSeek = SeekBar(this).apply {
+            max = 80
+            progress = KeyboardPrefs.getGlassBlur(this@MainActivity)
+        }
+        fun refreshBlurLabel() {
+            blurValue.text = "قوة التغبيش (Android 12+): ${blurSeek.progress}"
+        }
+        refreshBlurLabel()
+        blurSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                KeyboardPrefs.setGlassBlur(this@MainActivity, progress)
+                refreshBlurLabel()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        root.addView(blurValue)
+        root.addView(blurSeek)
 
-        layout.addView(title)
-        layout.addView(subtitle)
-        layout.addView(openSettingsBtn)
-        layout.addView(pickerBtn)
+        root.addView(makeSwitch("إظهار صف الأرقام العلوي", KeyboardPrefs.isShowNumRow(this)) {
+            KeyboardPrefs.setShowNumRow(this, it)
+        })
+        root.addView(makeSwitch("أرقام عربية (٠١٢٣٤٥٦٧٨٩)", KeyboardPrefs.isArabicDigits(this)) {
+            KeyboardPrefs.setArabicDigits(this, it)
+        })
+        root.addView(makeSwitch("اهتزاز اللمس والمسح المطوّل", KeyboardPrefs.isHapticEnabled(this)) {
+            KeyboardPrefs.setHapticEnabled(this, it)
+        })
 
-        setContentView(layout)
+        scroll.addView(root)
+        setContentView(scroll)
+    }
+
+    private fun makeActionButton(label: String, onClick: () -> Unit): Button {
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 28f
+            setColor(Color.parseColor("#1D293D"))
+            setStroke(2, Color.parseColor("#55FFFFFF"))
+        }
+        return Button(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            background = bg
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = 18 }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun makeSwitch(label: String, initial: Boolean, onChange: (Boolean) -> Unit): Switch {
+        return Switch(this).apply {
+            text = label
+            isChecked = initial
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setPadding(0, 22, 0, 12)
+            setOnCheckedChangeListener { _, checked -> onChange(checked) }
+        }
     }
 }

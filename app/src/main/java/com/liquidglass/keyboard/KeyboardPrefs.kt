@@ -1,0 +1,58 @@
+package com.liquidglass.keyboard
+
+import android.content.Context
+
+object KeyboardPrefs {
+    private const val PREFS_NAME = "liquid_glass_prefs"
+    private const val KEY_HEIGHT_DP = "key_height_dp"
+    private const val KEY_OPACITY = "glass_opacity"
+    private const val KEY_BLUR = "glass_blur"
+    private const val KEY_SHOW_NUM_ROW = "show_num_row"
+    private const val KEY_ARABIC_DIGITS = "arabic_digits"
+    private const val KEY_HAPTIC = "haptic_enabled"
+
+    fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getKeyHeightDp(context: Context): Int =
+        prefs(context).getInt(KEY_HEIGHT_DP, 54).coerceIn(42, 74)
+
+    fun setKeyHeightDp(context: Context, value: Int) {
+        prefs(context).edit().putInt(KEY_HEIGHT_DP, value.coerceIn(42, 74)).apply()
+    }
+
+    fun getGlassOpacity(context: Context): Int =
+        prefs(context).getInt(KEY_OPACITY, 38).coerceIn(0, 140)
+
+    fun setGlassOpacity(context: Context, value: Int) {
+        prefs(context).edit().putInt(KEY_OPACITY, value.coerceIn(0, 140)).apply()
+    }
+
+    fun getGlassBlur(context: Context): Int =
+        prefs(context).getInt(KEY_BLUR, 32).coerceIn(0, 80)
+
+    fun setGlassBlur(context: Context, value: Int) {
+        prefs(context).edit().putInt(KEY_BLUR, value.coerceIn(0, 80)).apply()
+    }
+
+    fun isShowNumRow(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SHOW_NUM_ROW, true)
+
+    fun setShowNumRow(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SHOW_NUM_ROW, enabled).apply()
+    }
+
+    fun isArabicDigits(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ARABIC_DIGITS, true)
+
+    fun setArabicDigits(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ARABIC_DIGITS, enabled).apply()
+    }
+
+    fun isHapticEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_HAPTIC, true)
+
+    fun setHapticEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HAPTIC, enabled).apply()
+    }
+}

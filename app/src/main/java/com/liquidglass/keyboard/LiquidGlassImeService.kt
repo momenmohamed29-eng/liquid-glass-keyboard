@@ -13,6 +13,7 @@ import android.os.Vibrator
 import android.speech.RecognizerIntent
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -42,56 +43,67 @@ class LiquidGlassImeService : InputMethodService() {
     private val enRow3 = listOf("z", "x", "c", "v", "b", "n", "m")
 
     private val symRow1 = listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/")
-    private val symRow2 = listOf("*", "\"", "'", ":", ";", "!", "?", "،", "؛", "؟")
+    private val symRow2 = listOf("*", """, "'", ":", ";", "!", "?", "،", "؛", "؟")
     private val symRow3 = listOf("_", "=", "[", "]", "{", "}", "<", ">", "~")
 
     override fun onCreateInputView(): View {
-        window?.window?.apply {
-            addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-            setBackgroundDrawableResource(android.R.color.transparent)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setBackgroundBlurRadius(28)
-            }
-        }
-        window?.window?.decorView?.setBackgroundColor(Color.TRANSPARENT)
-
         rootView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(8, 10, 8, 18)
-            setBackgroundColor(Color.parseColor("#26000000"))
+            setPadding(dp(4), dp(6), dp(4), dp(12))
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             textDirection = View.TEXT_DIRECTION_LTR
         }
+        applyGlassWindowStyle()
         rebuildKeys()
         return rootView
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        window?.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        applyGlassWindowStyle()
+        rebuildKeys()
+    }
+
+    private fun applyGlassWindowStyle() {
+        val opacity = KeyboardPrefs.getGlassOpacity(this)
+        val blur = KeyboardPrefs.getGlassBlur(this)
+
+        window?.window?.apply {
+            addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            setBackgroundDrawableResource(android.R.color.transparent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setBackgroundBlurRadius(blur)
+            }
+        }
         window?.window?.decorView?.setBackgroundColor(Color.TRANSPARENT)
+        rootView.setBackgroundColor(Color.argb(opacity, 0, 0, 0))
     }
 
     private fun rebuildKeys() {
         rootView.removeAllViews()
-        rootView.addView(buildCharRow(numRow, compact = true))
+        val keyHeightPx = dp(KeyboardPrefs.getKeyHeightDp(this))
+        val numHeightPx = dp((KeyboardPrefs.getKeyHeightDp(this) * 0.68f).toInt())
+
+        if (KeyboardPrefs.isShowNumRow(this)) {
+            rootView.addView(buildCharRow(numRow, numHeightPx, compact = true))
+        }
 
         if (isSymbols) {
-            rootView.addView(buildCharRow(symRow1))
-            rootView.addView(buildCharRow(symRow2))
-            rootView.addView(buildThirdRow(symRow3, showShift = false))
+            rootView.addView(buildCharRow(symRow1, keyHeightPx))
+            rootView.addView(buildCharRow(symRow2, keyHeightPx))
+            rootView.addView(buildThirdRow(symRow3, keyHeightPx, showShift = false))
         } else {
             val r1 = if (isArabic) arRow1 else enRow1.map { if (isShift) it.uppercase() else it }
             val r2 = if (isArabic) arRow2 else enRow2.map { if (isShift) it.uppercase() else it }
             val r3 = if (isArabic) arRow3 else enRow3.map { if (isShift) it.uppercase() else it }
-            rootView.addView(buildCharRow(r1))
-            rootView.addView(buildCharRow(r2))
-            rootView.addView(buildThirdRow(r3, showShift = !isArabic))
+            rootView.addView(buildCharRow(r1, keyHeightPx))
+            rootView.addView(buildCharRow(r2, keyHeightPx))
+            rootView.addView(buildThirdRow(r3, keyHeightPx, showShift = !isArabic))
         }
-        rootView.addView(buildBottomRow())
+        rootView.addView(buildBottomRow(keyHeightPx))
     }
 
-    private fun buildCharRow(keys: List<String>, compact: Boolean = false): LinearLayout {
+    private fun buildCharRow(keys: List<String>, heightPx: Int, compact: Boolean = false): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -99,17 +111,30 @@ class LiquidGlassImeService : InputMethodService() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = if (compact) 6 else 10 }
+            ).apply { bottomMargin = dp(if (compact) 4 else 6) }
             keys.forEach { label ->
-                val text = if (isArabic && compact) toArabicDigits(label) else label
-                addView(makeKey(text, 1f, if (compact) "#26FFFFFF" else "#38FFFFFF", Color.WHITE, if (compact) 84 else 124) {
-                    currentInputConnection?.commitText(text, 1)
-                })
+                val text = if (isArabic && compact && KeyboardPrefs.isArabicDigits(this@LiquidGlassImeService)) {
+                    toArabicDigits(label)
+                } else {
+                    label
+                }
+                addView(
+                    makeKey(
+                        text,
+                        1f,
+                        if (compact) "#26FFFFFF" else "#36FFFFFF",
+                        Color.WHITE,
+                        heightPx
+                    ) {
+                        currentInputConnection?.commitText(text, 1)
+                        vibrateTap()
+                    }
+                )
             }
         }
     }
 
-    private fun buildThirdRow(keys: List<String>, showShift: Boolean): LinearLayout {
+    private fun buildThirdRow(keys: List<String>, heightPx: Int, showShift: Boolean): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -117,18 +142,19 @@ class LiquidGlassImeService : InputMethodService() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 10 }
+            ).apply { bottomMargin = dp(6) }
 
             if (showShift) {
-                addView(makeKey(if (isShift) "⇧" else "↑", 1.3f, "#4DFFFFFF", Color.WHITE, 124) {
+                addView(makeKey(if (isShift) "⇧" else "↑", 1.3f, "#4DFFFFFF", Color.WHITE, heightPx) {
                     isShift = !isShift
                     rebuildKeys()
                 })
             }
 
             keys.forEach { label ->
-                addView(makeKey(label, 1f, "#38FFFFFF", Color.WHITE, 124) {
+                addView(makeKey(label, 1f, "#36FFFFFF", Color.WHITE, heightPx) {
                     currentInputConnection?.commitText(label, 1)
+                    vibrateTap()
                     if (isShift) {
                         isShift = false
                         rebuildKeys()
@@ -136,7 +162,7 @@ class LiquidGlassImeService : InputMethodService() {
                 })
             }
 
-            val backspaceKey = makeKey("⌫", 1.5f, "#59FFFFFF", Color.WHITE, 124) {
+            val backspaceKey = makeKey("⌫", 1.55f, "#59FFFFFF", Color.WHITE, heightPx) {
                 deleteOne()
             }
             backspaceKey.setOnLongClickListener {
@@ -144,9 +170,7 @@ class LiquidGlassImeService : InputMethodService() {
                 true
             }
             backspaceKey.setOnTouchListener { _, event ->
-                if (event.action == android.view.MotionEvent.ACTION_UP ||
-                    event.action == android.view.MotionEvent.ACTION_CANCEL
-                ) {
+                if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
                     stopBackspaceRepeat()
                 }
                 false
@@ -155,7 +179,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
     }
 
-    private fun buildBottomRow(): LinearLayout {
+    private fun buildBottomRow(heightPx: Int): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -165,23 +189,24 @@ class LiquidGlassImeService : InputMethodService() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
 
-            addView(makeKey(if (isSymbols) "ABC" else "?123", 1.2f, "#40FFFFFF", Color.WHITE, 124) {
+            addView(makeKey(if (isSymbols) "ABC" else "?123", 1.25f, "#40FFFFFF", Color.WHITE, heightPx) {
                 isSymbols = !isSymbols
                 rebuildKeys()
             })
-            addView(makeKey(if (isArabic) "EN" else "AR", 1.1f, "#40FFFFFF", Color.WHITE, 124) {
+            addView(makeKey(if (isArabic) "EN" else "AR", 1.1f, "#40FFFFFF", Color.WHITE, heightPx) {
                 isSymbols = false
                 isArabic = !isArabic
                 isShift = false
                 rebuildKeys()
             })
-            addView(makeKey("🎤", 1.0f, "#40FFFFFF", Color.WHITE, 124) {
+            addView(makeKey("🎤", 1.0f, "#40FFFFFF", Color.WHITE, heightPx) {
                 launchVoiceInput()
             })
-            addView(makeKey(if (isArabic) "العربية" else "English", 3.1f, "#33FFFFFF", Color.WHITE, 124) {
+            addView(makeKey(if (isArabic) "العربية" else "English", 3.1f, "#30FFFFFF", Color.WHITE, heightPx) {
                 currentInputConnection?.commitText(" ", 1)
+                vibrateTap()
             })
-            addView(makeKey("↵", 1.35f, "#66FFFFFF", Color.WHITE, 124) {
+            addView(makeKey("↵", 1.35f, "#66FFFFFF", Color.WHITE, heightPx) {
                 sendEnterOrImeAction()
             })
         }
@@ -203,7 +228,7 @@ class LiquidGlassImeService : InputMethodService() {
         backspaceRunnable = object : Runnable {
             override fun run() {
                 deleteOne()
-                handler.postDelayed(this, 65L)
+                handler.postDelayed(this, 60L)
             }
         }
         handler.post(backspaceRunnable!!)
@@ -242,13 +267,14 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun vibrateTap() {
+        if (!KeyboardPrefs.isHapticEnabled(this)) return
         try {
             val vibrator = getSystemService(VIBRATOR_SERVICE) as? Vibrator ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createOneShot(12L, VibrationEffect.DEFAULT_AMPLITUDE))
+                vibrator.vibrate(VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(12L)
+                vibrator.vibrate(10L)
             }
         } catch (_: Exception) {
         }
@@ -258,6 +284,8 @@ class LiquidGlassImeService : InputMethodService() {
         val map = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
         return input.map { ch -> if (ch in '0'..'9') map[ch - '0'] else ch }.joinToString("")
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun makeKey(
         label: String,
@@ -269,19 +297,19 @@ class LiquidGlassImeService : InputMethodService() {
     ): TextView {
         val bg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 18f
+            cornerRadius = dp(10).toFloat()
             setColor(Color.parseColor(bgHex))
             setStroke(1, Color.parseColor("#55FFFFFF"))
         }
         return TextView(this).apply {
             text = label
             setTextColor(textColor)
-            textSize = if (heightPx < 100) 14f else 18f
+            textSize = if (heightPx < dp(42)) 13f else 17f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             background = bg
             layoutParams = LinearLayout.LayoutParams(0, heightPx, weight).apply {
-                setMargins(4, 0, 4, 0)
+                setMargins(dp(2), 0, dp(2), 0)
             }
             setOnClickListener { onClick() }
         }

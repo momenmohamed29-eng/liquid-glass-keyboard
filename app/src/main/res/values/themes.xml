@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LiquidGlass" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:statusBarColor">#070A10</item>
+        <item name="android:navigationBarColor">#070A10</item>
+    </style>
+</resources>
