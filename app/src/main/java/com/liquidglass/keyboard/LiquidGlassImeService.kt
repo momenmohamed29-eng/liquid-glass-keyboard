@@ -51,6 +51,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var isShiftActive = false
     private var isCapsLock = false
     private var isSymbolsLayout = false
+    private var isEmojiPanelVisible = false
     private val currentLanguage: KeyboardLanguage
         get() = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
     private var isDeleting = false
@@ -106,16 +107,7 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(3).toFloat()
         }
 
-        val langBtn = makeActionButton(currentLanguage.name.substringAfter("—", currentLanguage.name).trim().take(8)) {
-            val languages = KeyboardLanguages.all
-            val currentIndex = languages.indexOfFirst { it.id == currentLanguage.id }.coerceAtLeast(0)
-            val next = languages[(currentIndex + 1) % languages.size]
-            KeyboardPrefs.setLanguageId(this, next.id)
-            isShiftActive = false
-            isCapsLock = false
-            isSymbolsLayout = false
-            setInputView(onCreateInputView())
-        }
+        val langBtn = makeActionButton("🌐") { showLanguagePicker() }
         val symBtn = makeActionButton(if (isSymbolsLayout) "ABC" else "?123") {
             isSymbolsLayout = !isSymbolsLayout
             setInputView(onCreateInputView())
@@ -135,6 +127,26 @@ class LiquidGlassImeService : InputMethodService() {
         topBar.addView(spacer(dp(6)))
         topBar.addView(settingsBtn)
         root.addView(topBar)
+
+        if (isEmojiPanelVisible) {
+            val emojiPanel = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(7), 0, dp(7))
+            }
+            listOf("😀", "😂", "🥰", "😍", "😊", "👍", "❤️", "🔥").forEach { emoji ->
+                val emojiKey = makeActionButton(emoji) {
+                    currentInputConnection?.commitText(emoji, 1)
+                    isEmojiPanelVisible = false
+                    setInputView(onCreateInputView())
+                }
+                emojiPanel.addView(emojiKey, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                    leftMargin = dp(2)
+                    rightMargin = dp(2)
+                })
+            }
+            root.addView(emojiPanel)
+        }
 
         val keysContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -265,6 +277,32 @@ class LiquidGlassImeService : InputMethodService() {
         val spaceBtn = makeKeyButton(if (currentLanguage.isArabic) "مسافة" else "Space") {
             currentInputConnection?.commitText(" ", 1)
         }
+        var spaceDownX = 0f
+        spaceBtn.setOnTouchListener { view, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    spaceDownX = event.rawX
+                    view.background = glassKeyDrawable(false, true)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val distance = event.rawX - spaceDownX
+                    view.background = glassKeyDrawable(false, false)
+                    if (kotlin.math.abs(distance) >= dp(42)) {
+                        switchPrimaryLanguage()
+                    } else {
+                        vibrateKey()
+                        currentInputConnection?.commitText(" ", 1)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    view.background = glassKeyDrawable(false, false)
+                    true
+                }
+                else -> true
+            }
+        }
         val enterLabel = when (currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
             EditorInfo.IME_ACTION_SEARCH -> "بحث"
             EditorInfo.IME_ACTION_SEND -> "إرسال"
@@ -279,9 +317,18 @@ class LiquidGlassImeService : InputMethodService() {
                 ic.performEditorAction(action)
             } else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
-        bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 4f))
-        bottomRow.addView(spacer(dp(6)))
-        bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.3f))
+        val emojiBtn = makeActionButton("☺") {
+            isEmojiPanelVisible = !isEmojiPanelVisible
+            setInputView(onCreateInputView())
+        }
+        val quickLanguageBtn = makeActionButton("🌐") { switchPrimaryLanguage() }
+        bottomRow.addView(emojiBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.85f))
+        bottomRow.addView(spacer(dp(4)))
+        bottomRow.addView(quickLanguageBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.85f))
+        bottomRow.addView(spacer(dp(4)))
+        bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.5f))
+        bottomRow.addView(spacer(dp(4)))
+        bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f))
         root.addView(bottomRow)
 
         return root
@@ -422,6 +469,27 @@ class LiquidGlassImeService : InputMethodService() {
             }
         } catch (_: Exception) {
         }
+    }
+
+    private fun switchPrimaryLanguage() {
+        val nextId = if (currentLanguage.isArabic) {
+            "en-US"
+        } else {
+            KeyboardPrefs.getLastArabicLanguageId(this)
+        }
+        KeyboardPrefs.setLanguageId(this, nextId)
+        isShiftActive = false
+        isCapsLock = false
+        isSymbolsLayout = false
+        setInputView(onCreateInputView())
+    }
+
+    private fun showLanguagePicker() {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra("open_language_settings", true)
+        }
+        startActivity(intent)
     }
 
     private fun launchVoiceInput() {
