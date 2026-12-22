@@ -376,6 +376,7 @@ class MainActivity : AppCompatActivity() {
         livePreviewPanel?.let {
             screen.removeView(it)
             livePreviewPanel = null
+            livePreviewRows = null
             return
         }
         val panel = LinearLayout(this).apply {
@@ -431,7 +432,12 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 textSize = if (index == 3) 9f else 12f
                 setTextColor(textPrimary)
-                background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 10, true)
+                background = GlassMaterial.surfaceStateDrawable(
+                    this@MainActivity,
+                    if (KeyboardPrefs.getKeyboardStyle(this@MainActivity) == "ios") 14 else 10,
+                    true
+                )
+                backgroundTintList = android.content.res.ColorStateList.valueOf(tint)
             }
             bottom.addView(key, LinearLayout.LayoutParams(0, keyHeight, weight).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -451,7 +457,12 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 textSize = 11f
                 setTextColor(textPrimary)
-                background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 9, true)
+                background = GlassMaterial.surfaceStateDrawable(
+                    this@MainActivity,
+                    if (KeyboardPrefs.getKeyboardStyle(this@MainActivity) == "ios") 13 else 9,
+                    true
+                )
+                backgroundTintList = android.content.res.ColorStateList.valueOf(tint)
                 elevation = dp(1).toFloat()
             }
             row.addView(key, LinearLayout.LayoutParams(0, height, 1f).apply {
@@ -671,6 +682,7 @@ class MainActivity : AppCompatActivity() {
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 KeyboardPrefs.setLanguageId(this, languages[which].id)
                 status.text = "لغة الكتابة الحالية: ${languages[which].name}"
+                notifyKeyboardSettingsChanged()
                 dialog.dismiss()
             }.setNegativeButton("إغلاق", null).show()
     }
