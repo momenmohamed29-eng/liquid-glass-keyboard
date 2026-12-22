@@ -102,8 +102,8 @@ class LiveTranslationController(
             }
             .addOnFailureListener { error ->
                 loadingKeys.remove(key)
-                latestWhileLoading.remove(key)
-                if (!closed && id == requestId) {
+                val latest = latestWhileLoading.remove(key)
+                if (!closed && latest?.requestId == requestId) {
                     onError(error.localizedMessage ?: "تعذر تجهيز حزمة اللغة.")
                 }
             }
