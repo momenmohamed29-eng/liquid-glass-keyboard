@@ -66,8 +66,12 @@ class LiquidGlassImeService : InputMethodService() {
                     setInputView(onCreateInputView())
                     startInlineVoice()
                 }
-            } else if (intent?.action == ACTION_LAYOUT_CHANGED && isInputViewShown) {
-                setInputView(onCreateInputView())
+            } else if (intent?.action == ACTION_LAYOUT_CHANGED) {
+                needsInputViewRefresh = true
+                if (isInputViewShown) {
+                    needsInputViewRefresh = false
+                    setInputView(onCreateInputView())
+                }
             }
         }
     }
@@ -82,9 +86,11 @@ class LiquidGlassImeService : InputMethodService() {
                 startInlineVoice()
             }
         }
-        else {
-            // Rebuild after returning from settings or the system image picker
-            // so newly saved clipboard images are visible immediately.
+        else if (needsInputViewRefresh) {
+            // Rebuild only after an explicit settings/picker change, never on
+            // every keyboard open. Full view reconstruction on each focus was
+            // causing avoidable jank and input latency.
+            needsInputViewRefresh = false
             handler.post { setInputView(onCreateInputView()) }
         }
     }
@@ -111,6 +117,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var voiceRecognizer: SpeechRecognizer? = null
     private var voiceIsListening = false
     private var pendingVoiceStart = false
+    private var needsInputViewRefresh = false
     private var voiceTranscript = ""
     private var voiceStatus = "جاهز للاستماع"
     private var voiceStatusView: TextView? = null
@@ -149,17 +156,9 @@ class LiquidGlassImeService : InputMethodService() {
         suggestionViews.clear()
         lastRenderedSuggestions = emptyList()
         val alpha = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 140)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            window?.window?.apply {
-                setBackgroundDrawable(ColorDrawable(0x330D0E10))
-                setBackgroundBlurRadius(dp(KeyboardPrefs.getGlassBlur(this@LiquidGlassImeService).coerceIn(0, 80)))
-                addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND or android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                attributes = attributes.apply {
-                    setBlurBehindRadius(dp(42))
-                    dimAmount = 0.12f
-                }
-            }
-        }
+        // Never blur or dim the IME window's backdrop: that affects the host app
+        // and can make the entire screen unreadable. MOZERA uses local glass
+        // layers only; backdrop blur is intentionally disabled for the keyboard.
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
         val root = LinearLayout(this).apply {
