@@ -59,9 +59,14 @@ object KeyboardDictionary {
         }
     }
 
-    fun correctCached(word: String, isArabic: Boolean): String? {
+    fun correctCached(
+        word: String,
+        isArabic: Boolean,
+        personalCandidates: List<String> = emptyList()
+    ): String? {
         val index = if (isArabic) arabicIndex else englishIndex
-        val candidates = index?.allWords ?: SmartSuggestionEngine.offlineWords(isArabic)
+        val candidates = (index?.allWords ?: SmartSuggestionEngine.offlineWords(isArabic)) +
+            personalCandidates
         return AutocorrectEngine.correction(word, candidates, isArabic)
     }
 
