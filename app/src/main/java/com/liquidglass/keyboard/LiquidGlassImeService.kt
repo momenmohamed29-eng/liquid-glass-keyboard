@@ -37,10 +37,7 @@ class LiquidGlassImeService : InputMethodService() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val transcript = intent?.getStringExtra(VoiceInputActivity.EXTRA_TRANSCRIPT)
                 ?.trim().orEmpty()
-            if (transcript.isNotEmpty()) {
-                (voiceInputConnection ?: currentInputConnection)?.commitText(transcript, 1)
-                voiceInputConnection = null
-            }
+            if (transcript.isNotEmpty()) showVoiceReviewDialog(transcript)
         }
     }
 
@@ -65,6 +62,8 @@ class LiquidGlassImeService : InputMethodService() {
     private var voiceInputConnection: InputConnection? = null
     private var toolbarView: LinearLayout? = null
     private var suggestionStrip: LinearLayout? = null
+    private var spacebarMarkView: TextView? = null
+    private val hideBrandMarkRunnable = Runnable { hideBrandMark() }
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
@@ -125,23 +124,25 @@ class LiquidGlassImeService : InputMethodService() {
                 rightMargin = dp(2)
             })
         }
-        val hiddenActions = toolbarActions.drop(visibleToolbarActions.size)
-        if (hiddenActions.isNotEmpty()) {
-            topBar.addView(makeActionButton("⋯") {
-                AlertDialog.Builder(this)
-                    .setTitle("المزيد من الأدوات")
-                    .setItems(hiddenActions.map { toolbarLabel(it) }.toTypedArray()) { _, which ->
-                        runToolbarAction(hiddenActions[which])
-                    }
-                    .show()
-            }, LinearLayout.LayoutParams(0, dp(42), 0.8f))
+        val brandControl = makeActionButton("M") { showQuickActions() }.apply {
+            textSize = 19f
+            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            letterSpacing = -0.06f
+            setShadowLayer(dp(4).toFloat(), 0f, 0f, 0xAAFF263F.toInt())
+            contentDescription = "MOZERA Quick Center"
         }
+        topBar.addView(brandControl, LinearLayout.LayoutParams(dp(44), dp(42)).apply {
+            leftMargin = dp(3)
+            rightMargin = dp(3)
+        })
         topBar.addView(makeActionButton("✎") {
             startActivity(Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra("open_toolbar_customizer", true)
             })
         }, LinearLayout.LayoutParams(0, dp(42), 0.8f))
+        topBar.layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         toolbarView = topBar
         root.addView(topBar)
 
@@ -327,10 +328,16 @@ class LiquidGlassImeService : InputMethodService() {
             alpha = if (spacebarContent.isBlank()) 0.92f else 1f
             contentDescription = if (spacebarContent == "M") "MOZERA" else "Space"
         }
+        spacebarMarkView = spaceBtn.takeIf { spacebarContent == "M" }
+        if (spacebarContent == "M") {
+            handler.removeCallbacks(hideBrandMarkRunnable)
+            handler.postDelayed(hideBrandMarkRunnable, 4500L)
+        }
         var spaceDownX = 0f
         spaceBtn.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    revealBrandMark()
                     spaceDownX = event.rawX
                     view.background = glassKeyDrawable(false, true)
                     true
@@ -437,6 +444,47 @@ class LiquidGlassImeService : InputMethodService() {
         var index = length
         while (index > 0 && predicate(this[index - 1])) index--
         return substring(index)
+    }
+
+    private fun revealBrandMark() {
+        val mark = spacebarMarkView ?: return
+        if (KeyboardPrefs.getSpacebarContent(this) != "brand") return
+        handler.removeCallbacks(hideBrandMarkRunnable)
+        mark.text = "M"
+        mark.alpha = 0f
+        mark.scaleX = 0.72f
+        mark.scaleY = 0.72f
+        mark.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180L).start()
+        mark.setShadowLayer(dp(5).toFloat(), 0f, 0f, 0xCCFF263F.toInt())
+        handler.postDelayed(hideBrandMarkRunnable, 4200L)
+    }
+
+    private fun hideBrandMark() {
+        val mark = spacebarMarkView ?: return
+        if (KeyboardPrefs.getSpacebarContent(this) != "brand") return
+        mark.animate().alpha(0f).scaleX(0.82f).scaleY(0.82f).setDuration(260L).withEndAction {
+            if (KeyboardPrefs.getSpacebarContent(this) == "brand") mark.text = ""
+        }.start()
+    }
+
+    private fun showQuickActions() {
+        val actions = listOf(
+            "voice", "translate", "clipboard", "text_edit",
+            "emoji", "stickers", "settings"
+        )
+        val labels = arrayOf(
+            "الإملاء الصوتي والمراجعة", "الترجمة", "الحافظة",
+            "أدوات تحرير النص", "الإيموجي", "الملصقات", "إعدادات MOZERA"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("MOZERA • مركز الأدوات")
+            .setItems(labels) { _, which ->
+                if (which == 6) {
+                    startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else runToolbarAction(actions[which])
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
     }
 
     private fun toolbarIcon(action: String): String = when (action) {
@@ -551,6 +599,7 @@ class LiquidGlassImeService : InputMethodService() {
             setOnTouchListener { view, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
+                        revealBrandMark()
                         view.background = glassKeyDrawable(utility, true)
                         view.elevation = dp(1).toFloat()
                     }
@@ -690,6 +739,43 @@ class LiquidGlassImeService : InputMethodService() {
             putExtra("open_language_settings", true)
         }
         startActivity(intent)
+    }
+
+    private fun showVoiceReviewDialog(transcript: String) {
+        val editor = android.widget.EditText(this).apply {
+            setText(transcript)
+            setSelection(text.length)
+            textSize = 18f
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            hint = "راجع النص قبل إدراجه"
+            minLines = 2
+            maxLines = 6
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), 0)
+            addView(editor, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            addView(makeActionButton("تنسيق سريع للنص") {
+                editor.setText(VoiceTextFormatter.normalize(editor.text.toString()))
+                editor.setSelection(editor.text.length)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                topMargin = dp(8)
+            })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("راجع كلامك قبل الإرسال")
+            .setMessage("النص الذي تم التعرف عليه — يمكنك تعديله ثم إدراجه بعلامة الصح.")
+            .setView(container)
+            .setPositiveButton("✓ إدراج النص") { _, _ ->
+                val finalText = editor.text.toString().trim()
+                if (finalText.isNotEmpty()) (voiceInputConnection ?: currentInputConnection)?.commitText(finalText, 1)
+                voiceInputConnection = null
+            }
+            .setNegativeButton("إلغاء") { _, _ -> voiceInputConnection = null }
+            .setOnCancelListener { voiceInputConnection = null }
+            .show()
     }
 
     private fun launchVoiceInput() {
