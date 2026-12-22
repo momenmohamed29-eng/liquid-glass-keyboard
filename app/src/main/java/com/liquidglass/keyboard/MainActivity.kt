@@ -286,6 +286,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Apply every preference change when returning from MOZERA settings.
+        sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
+    }
+
     private fun launchClipboardImagePicker() {
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)

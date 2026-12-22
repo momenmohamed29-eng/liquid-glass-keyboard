@@ -56,6 +56,10 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
+    private val clipboardManager by lazy { getSystemService(CLIPBOARD_SERVICE) as ClipboardManager }
+    private val clipboardChangeListener = ClipboardManager.OnPrimaryClipChangedListener {
+        captureClipboardTextHistory()
+    }
     private val layoutChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_START_VOICE) {
@@ -103,6 +107,7 @@ class LiquidGlassImeService : InputMethodService() {
             @Suppress("DEPRECATION")
             registerReceiver(layoutChangeReceiver, filter)
         }
+        clipboardManager.addPrimaryClipChangedListener(clipboardChangeListener)
     }
     private var isShiftActive = false
     private var isCapsLock = false
@@ -915,6 +920,30 @@ class LiquidGlassImeService : InputMethodService() {
         showToolbarMessage("تم حفظ النص في الحافظة الذكية")
     }
 
+    private fun captureClipboardTextHistory() {
+        if (!KeyboardPrefs.isSmartClipboardEnabled(this)) return
+        val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return
+        val captured = (0 until clip.itemCount.coerceAtMost(8)).mapNotNull { index ->
+            runCatching { clip.getItemAt(index).coerceToText(this)?.toString()?.trim() }.getOrNull()
+                ?.takeIf { it.isNotBlank() && it.length <= 4000 }
+        }
+        if (captured.isEmpty()) return
+        val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+        val previous = prefs.getString("text_history", "").orEmpty()
+            .split('\\u001F').filter { it.isNotBlank() }
+        val updated = (captured + previous).distinct().take(30)
+        prefs.edit().putString("text_history", updated.joinToString("\\u001F")).apply()
+        if (isClipboardPanelVisible && isInputViewShown) {
+            needsInputViewRefresh = true
+            handler.postDelayed({
+                if (isClipboardPanelVisible && isInputViewShown) {
+                    needsInputViewRefresh = false
+                    setInputView(onCreateInputView())
+                }
+            }, 120L)
+        }
+    }
+
     private fun createClipboardPanel(): View {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -956,6 +985,35 @@ class LiquidGlassImeService : InputMethodService() {
             panel.addView(makeActionButton(currentClip.take(90)) {
                 currentInputConnection?.commitText(currentClip, 1)
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
+        }
+        if (KeyboardPrefs.isSmartClipboardEnabled(this)) {
+            val history = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+                .getString("text_history", "").orEmpty()
+                .split('\\u001F').filter { it.isNotBlank() }.take(8)
+            if (history.isNotEmpty()) {
+                panel.addView(TextView(this).apply {
+                    text = "سجل النسخ الأخير — اضغط للإدراج أو مطولاً للحفظ"
+                    setTextColor(0xFFDDDDDF.toInt())
+                    textSize = 12f
+                    setPadding(dp(4), dp(8), dp(4), dp(4))
+                })
+                history.forEach { entry ->
+                    val historyItem = makeActionButton(entry.take(90)) {
+                        currentInputConnection?.commitText(entry, 1)
+                    }
+                    historyItem.setOnLongClickListener {
+                        val savedPrefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+                        val saved = (savedPrefs.getStringSet("items", emptySet()) ?: emptySet()).toMutableSet()
+                        saved.add(entry)
+                        savedPrefs.edit().putStringSet("items", saved).apply()
+                        showToolbarMessage("تم حفظ النص في العناصر المحفوظة")
+                        true
+                    }
+                    panel.addView(historyItem, LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(40)
+                    ).apply { topMargin = dp(3) })
+                }
+            }
         }
 
         val snippetPrefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
@@ -1657,6 +1715,7 @@ class LiquidGlassImeService : InputMethodService() {
         activeTranslator = null
         stopInlineVoice(cancel = true)
         suggestionViews.clear()
+        runCatching { clipboardManager.removePrimaryClipChangedListener(clipboardChangeListener) }
         try {
             unregisterReceiver(layoutChangeReceiver)
         } catch (_: Exception) {
