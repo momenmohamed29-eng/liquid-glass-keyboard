@@ -739,7 +739,7 @@ class LiquidGlassImeService : InputMethodService() {
         addTool("ترجمة", "文") { runToolbarAction("translate") }
         addTool("الحافظة", "▣") { runToolbarAction("clipboard") }
         addTool("تعديل", "✎") { runToolbarAction("text_edit") }
-        addTool("حفظ النص", "▣") { saveSelectedSnippet() }
+        addTool("حفظ المحدد", "▤") { saveSelectedSnippet() }
         addTool("الإعدادات", "⚙") {
             isQuickSettingsVisible = false
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -839,16 +839,21 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun saveSelectedSnippet() {
-        val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty().trim()
+        val connection = currentInputConnection
+        val selectedText = connection?.getSelectedText(0)?.toString().orEmpty().trim()
+        val selected = if (selectedText.isNotBlank()) selectedText else {
+            val before = connection?.getTextBeforeCursor(500, 0)?.toString().orEmpty().trim()
+            before.substringAfterLast(Regex("[\\n.!؟?]")).trim().ifBlank { before }
+        }
         if (selected.isBlank()) {
-            showToolbarMessage("حدد نصًا أولاً ثم اضغط حفظ النص")
+            showToolbarMessage("اكتب نصًا أو حدّد جزءًا منه أولًا")
             return
         }
         val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
         val items = (prefs.getStringSet("items", emptySet()) ?: emptySet()).toMutableSet()
         items.add(selected)
         prefs.edit().putStringSet("items", items).apply()
-        showToolbarMessage("تم حفظ النص في حافظة MOZERA")
+        showToolbarMessage("تم حفظ النص في الحافظة الذكية")
     }
 
     private fun createClipboardPanel(): View {
