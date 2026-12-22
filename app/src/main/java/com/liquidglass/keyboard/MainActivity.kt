@@ -125,8 +125,8 @@ class MainActivity : AppCompatActivity() {
         ) { KeyboardPrefs.setSpaceSwipeLanguageEnabled(this, it) })
 
         root.addView(makeActionButton("محتوى زر المسافة") {
-            val modes = arrayOf("إظهار اللغة الحالية (AR / EN)", "إظهار رمز التطبيق", "إخفاء اللغة والرمز")
-            val values = arrayOf("language", "brand", "hidden")
+            val modes = arrayOf("إظهار اسم اللغة", "إخفاء النص")
+            val values = arrayOf("language", "hidden")
             val selected = values.indexOf(KeyboardPrefs.getSpacebarContent(this)).coerceAtLeast(0)
             AlertDialog.Builder(this)
                 .setTitle("ماذا يظهر على زر المسافة؟")
@@ -235,6 +235,12 @@ class MainActivity : AppCompatActivity() {
         })
         root.addView(makeSwitch("اهتزاز اللمس والمسح المطوّل", KeyboardPrefs.isHapticEnabled(this)) {
             KeyboardPrefs.setHapticEnabled(this, it)
+        })
+        root.addView(makeSwitch("تقليل الحركة والمؤثرات لتجربة هادئة", KeyboardPrefs.isReducedMotionEnabled(this)) {
+            KeyboardPrefs.setReducedMotionEnabled(this, it)
+        })
+        root.addView(makeSwitch("إظهار شريط اقتراحات الكلمات", KeyboardPrefs.isShowSuggestionsEnabled(this)) {
+            KeyboardPrefs.setShowSuggestionsEnabled(this, it)
         })
 
         root.addView(LinearLayout(this).apply {
