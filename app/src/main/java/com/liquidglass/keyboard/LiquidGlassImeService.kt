@@ -426,15 +426,14 @@ class LiquidGlassImeService : InputMethodService() {
             variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
             variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
         val before = if (isSensitive) null else currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
-        val word = before?.takeWhileFromEnd { it.isLetter() }.orEmpty()
-        val suggestions = if (word.isBlank()) emptyList() else
-            SmartSuggestionEngine.suggest(word, currentLanguage.isArabic)
+        val suggestions = if (before.isNullOrBlank()) emptyList() else
+            SmartSuggestionEngine.suggest(before, currentLanguage.isArabic)
         strip.removeAllViews()
         suggestions.forEach { suggestion ->
-            val chip = makeActionButton(suggestion) {
+            val chip = makeActionButton(suggestion.text) {
                 val connection = currentInputConnection ?: return@makeActionButton
-                connection.deleteSurroundingText(word.length, 0)
-                connection.commitText(suggestion, 1)
+                connection.deleteSurroundingText(suggestion.replaceLength, 0)
+                connection.commitText(suggestion.text, 1)
             }
             strip.addView(chip, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
