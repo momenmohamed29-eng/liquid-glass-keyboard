@@ -228,7 +228,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), dp(8), dp(4), dp(10))
             addView(TextView(this@MainActivity).apply {
                 text = title
-                setTextColor(Color.rgb(190, 220, 245))
+                setTextColor(Color.rgb(220, 222, 226))
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
             })
@@ -252,10 +252,10 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(39, 59, 83), Color.rgb(22, 36, 55))
+                intArrayOf(Color.rgb(57, 59, 64), Color.rgb(25, 26, 30))
             ).apply {
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(72, 106, 141))
+                setStroke(dp(1), Color.rgb(116, 119, 125))
             }
             layoutParams = fullWidth().apply { bottomMargin = dp(8) }
             setOnClickListener { onClick() }
@@ -283,7 +283,7 @@ class MainActivity : AppCompatActivity() {
         val seek = SeekBar(this).apply {
             this.max = max - min
             progress = (value - min).coerceIn(0, this.max)
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(113, 190, 235))
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(196, 199, 204))
             thumbTintList = android.content.res.ColorStateList.valueOf(accent)
         }
         fun refresh(progress: Int) { title.text = "$label  •  ${progress + min}$suffix" }
@@ -417,8 +417,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun cardBackground(radius: Int, hero: Boolean) = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        if (hero) intArrayOf(Color.rgb(27, 42, 62), Color.rgb(14, 22, 35))
-        else intArrayOf(Color.rgb(25, 39, 58), Color.rgb(13, 21, 34))
+        if (hero) intArrayOf(Color.rgb(48, 50, 55), Color.rgb(19, 20, 23))
+        else intArrayOf(Color.rgb(39, 41, 45), Color.rgb(16, 17, 20))
     ).apply {
         cornerRadius = dp(radius).toFloat()
         setStroke(dp(1), line)
