@@ -1816,7 +1816,7 @@ class LiquidGlassImeService : InputMethodService() {
                     voiceStopRequested = false
                     val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull().orEmpty().trim()
-                    if (finalText.isNotEmpty()) {
+                    if (finalText.isNotEmpty() && currentInputConnection === voiceInputConnection) {
                         voiceInputConnection?.commitText(finalText, 1)
                         showToolbarMessage("تم إدراج النص الصوتي.")
                     } else {
@@ -1831,7 +1831,7 @@ class LiquidGlassImeService : InputMethodService() {
                 override fun onPartialResults(partialResults: Bundle?) {
                     val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull().orEmpty().trim()
-                    if (partial.isNotEmpty()) {
+                    if (partial.isNotEmpty() && currentInputConnection === voiceInputConnection) {
                         voiceTranscript = partial
                         voiceHasComposingText = voiceInputConnection?.setComposingText(partial, 1) == true
                     }
