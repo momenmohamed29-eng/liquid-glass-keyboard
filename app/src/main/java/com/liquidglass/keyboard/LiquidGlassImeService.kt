@@ -128,26 +128,18 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(3).toFloat()
         }
 
-        val toolbarActions = KeyboardPrefs.getToolbarActions(this)
-        val visibleToolbarActions = toolbarActions.take(minOf(3, KeyboardPrefs.getToolbarVisibleCount(this)))
-        visibleToolbarActions.forEach { action ->
-            val button = makeActionButton(toolbarIcon(action)) { runToolbarAction(action) }
-            topBar.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
-                leftMargin = dp(2)
-                rightMargin = dp(2)
-            })
-        }
+        // Keep only the two fixed corner controls in the toolbar.
+        // RTL places Settings on the right and Microphone on the left;
+        // LTR mirrors them automatically.
         topBar.addView(makeActionButton("⚙") {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        }, LinearLayout.LayoutParams(dp(44), dp(42)))
+        topBar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val microphoneButton = makeActionButton("🎙") { launchVoiceInput() }.apply {
             textSize = 19f
             contentDescription = "الإملاء الصوتي"
         }
-        topBar.addView(microphoneButton, LinearLayout.LayoutParams(dp(44), dp(42)).apply {
-            leftMargin = dp(3)
-            rightMargin = dp(3)
-        })
+        topBar.addView(microphoneButton, LinearLayout.LayoutParams(dp(44), dp(42)))
         topBar.layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         toolbarView = topBar
         root.addView(topBar)
@@ -155,11 +147,11 @@ class LiquidGlassImeService : InputMethodService() {
         val suggestionScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            visibility = View.VISIBLE
+            visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(42)
-            ).apply { topMargin = dp(3); bottomMargin = dp(2) }
+            ).apply { topMargin = dp(1); bottomMargin = dp(1) }
         }
         val suggestions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -426,15 +418,15 @@ class LiquidGlassImeService : InputMethodService() {
         val suggestions = if (isSensitive || !KeyboardPrefs.isShowSuggestionsEnabled(this) || before.isNullOrBlank()) {
             emptyList()
         } else {
-            val prefix = Regex("[\\\\p{L}]+$").find(before.trimEnd())?.value.orEmpty()
+            val prefix = Regex("[\\p{L}]+$").find(before.trimEnd())?.value.orEmpty()
             val dictionaryCandidates = if (prefix.isNotEmpty() && before.lastOrNull()?.isWhitespace() != true) {
                 KeyboardDictionary.completions(this, prefix, currentLanguage.isArabic)
             } else emptyList()
             SmartSuggestionEngine.suggest(before, currentLanguage.isArabic, dictionaryCandidates)
         }
-        toolbar.visibility = View.VISIBLE
         if (suggestions == lastRenderedSuggestions) return
         lastRenderedSuggestions = suggestions
+        strip.parent?.let { (it as? View)?.visibility = if (suggestions.isEmpty()) View.GONE else View.VISIBLE }
         suggestionViews.forEachIndexed { index, chip ->
             val suggestion = suggestions.getOrNull(index)
             chip.text = suggestion?.text.orEmpty()
