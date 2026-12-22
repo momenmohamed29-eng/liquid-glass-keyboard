@@ -164,7 +164,7 @@ object KeyboardPrefs {
 
     fun setPersonalDataLearningEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_PERSONAL_DATA_LEARNING, enabled).apply()
-        if (!enabled) PersonalLexiconStore.clear(context)
+        if (!enabled) PersonalLexiconStore.clearPersonalData(context)
     }
 
     fun isSmartClipboardEnabled(context: Context): Boolean =
