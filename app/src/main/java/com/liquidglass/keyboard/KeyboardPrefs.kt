@@ -20,6 +20,7 @@ object KeyboardPrefs {
     private const val KEY_SPACEBAR_CONTENT = "spacebar_content"
     private const val KEY_REDUCED_MOTION = "reduced_motion"
     private const val KEY_SHOW_SUGGESTIONS = "show_suggestions"
+    private const val KEY_SMART_CLIPBOARD = "smart_clipboard_enabled"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -139,6 +140,13 @@ object KeyboardPrefs {
 
     fun setShowSuggestionsEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_SHOW_SUGGESTIONS, enabled).apply()
+    }
+
+    fun isSmartClipboardEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SMART_CLIPBOARD, false)
+
+    fun setSmartClipboardEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SMART_CLIPBOARD, enabled).apply()
     }
 
     fun isHapticEnabled(context: Context): Boolean =
