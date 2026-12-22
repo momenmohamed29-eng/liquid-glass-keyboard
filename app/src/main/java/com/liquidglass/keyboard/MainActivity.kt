@@ -34,6 +34,8 @@ class MainActivity : AppCompatActivity() {
     private var livePreviewPanel: LinearLayout? = null
     private var livePreviewRows: LinearLayout? = null
     private var livePreviewText: TextView? = null
+    private var livePreviewToolbar: LinearLayout? = null
+    private var livePreviewToolbarLabel: TextView? = null
     private var livePreviewLanguageId: String? = null
     private var livePreviewHasInput = false
     companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742; private const val REQUEST_MIC_SETTINGS = 743 }
@@ -506,6 +508,8 @@ class MainActivity : AppCompatActivity() {
             livePreviewPanel = null
             livePreviewRows = null
             livePreviewText = null
+            livePreviewToolbar = null
+            livePreviewToolbarLabel = null
             livePreviewLanguageId = null
             livePreviewHasInput = false
             return
@@ -547,14 +551,15 @@ class MainActivity : AppCompatActivity() {
             previewToolbarIcon(R.drawable.ic_tool_settings, "الأدوات السريعة"),
             LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginEnd = dp(4) }
         )
-        toolbarPreview.addView(TextView(this).apply {
+        val toolbarLabel = TextView(this).apply {
             text = if (previewLanguage.isArabic) "اقتراحات ذكية" else "Smart suggestions"
             setTextColor(textSecondary)
             textSize = 11f
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+        }
+        toolbarPreview.addView(toolbarLabel, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
             marginStart = dp(4)
             marginEnd = dp(4)
         })
@@ -563,6 +568,8 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginStart = dp(4) }
         )
         panel.addView(toolbarPreview, fullWidth().apply { bottomMargin = dp(7) })
+        livePreviewToolbar = toolbarPreview
+        livePreviewToolbarLabel = toolbarLabel
 
         val sample = TextView(this).apply {
             text = "اضغط على المفاتيح لتجربة شكل الكتابة هنا"
@@ -592,9 +599,18 @@ class MainActivity : AppCompatActivity() {
         val rowsHost = livePreviewRows ?: return
         rowsHost.removeAllViews()
         val language = KeyboardLanguages.find(livePreviewLanguageId ?: KeyboardPrefs.getLanguageId(this))
+        livePreviewToolbar?.layoutDirection =
+            if (language.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        livePreviewToolbarLabel?.text =
+            if (language.isArabic) "اقتراحات ذكية" else "Smart suggestions"
         val keyHeight = (KeyboardPrefs.getKeyHeightDp(this) * 0.58f).toInt().coerceIn(27, 43)
         val opacity = KeyboardPrefs.getGlassOpacity(this)
         val tint = Color.argb((opacity * 1.65f).toInt().coerceIn(28, 165), 230, 226, 238)
+        val toolbarTint = Color.argb((opacity * 1.4f).toInt().coerceIn(24, 140), 230, 226, 238)
+        for (index in 0 until (livePreviewToolbar?.childCount ?: 0)) {
+            livePreviewToolbar?.getChildAt(index)?.backgroundTintList =
+                android.content.res.ColorStateList.valueOf(toolbarTint)
+        }
         if (KeyboardPrefs.isShowNumRow(this)) {
             val westernDigits = if (language.isArabic) {
                 listOf("0", "9", "8", "7", "6", "5", "4", "3", "2", "1")
