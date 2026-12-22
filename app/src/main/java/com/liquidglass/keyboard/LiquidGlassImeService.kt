@@ -17,6 +17,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -1864,7 +1865,7 @@ class LiquidGlassImeService : InputMethodService() {
             setPadding(dp(5), dp(5), dp(5), dp(5))
             background = glassPanelDrawable(dp(14), true)
         }
-        val optionViews = popupChoices.map { alternative ->
+        val optionViews = alternatives.map { alternative ->
             TextView(this).apply {
                 text = alternative
                 textSize = 16f
