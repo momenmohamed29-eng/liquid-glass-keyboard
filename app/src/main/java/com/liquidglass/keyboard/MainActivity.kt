@@ -215,8 +215,8 @@ class MainActivity : AppCompatActivity() {
         smart.addView(vectorActionButton("إعدادات الترجمة واللغة المستهدفة", R.drawable.ic_tool_translate) {
             showTranslationSettings()
         })
-        smart.addView(vectorActionButton("تنزيل حزم اللغات الأساسية", R.drawable.ic_tool_bookmark) {
-            downloadTranslationModels()
+        smart.addView(vectorActionButton("اختيار وتنزيل حزم اللغات", R.drawable.ic_tool_bookmark) {
+            showTranslationModelManager()
         })
         smart.addView(vectorActionButton("إدارة نماذج الترجمة", R.drawable.ic_tool_settings) {
             showTranslationModelManager()
