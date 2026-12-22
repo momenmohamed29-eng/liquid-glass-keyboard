@@ -264,18 +264,7 @@ class MainActivity : AppCompatActivity() {
         refreshIconStatus()
         root.addView(iconStatus)
 
-        root.addView(makeActionButton("أيقونة Liquid Glass") {
-            AppIconManager.applyIcon(this, AppIconManager.IconStyle.GLASS)
-            refreshIconStatus()
-        })
-        root.addView(makeActionButton("أيقونة داكنة (Dark)") {
-            AppIconManager.applyIcon(this, AppIconManager.IconStyle.DARK)
-            refreshIconStatus()
-        })
-        root.addView(makeActionButton("أيقونة نيون (Neon)") {
-            AppIconManager.applyIcon(this, AppIconManager.IconStyle.NEON)
-            refreshIconStatus()
-        })
+        iconStatus.text = "أيقونة MOZERA الموحدة مفعّلة"
 
         scroll.addView(root)
         setContentView(scroll)
