@@ -56,7 +56,7 @@ class LiveTranslationController(
             }
         }
         pending = task
-        handler.postDelayed(task, 220L)
+        handler.postDelayed(task, 150L)
     }
 
     private data class PendingTranslation(
