@@ -1,6 +1,9 @@
 package com.liquidglass.keyboard
 
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
@@ -22,6 +25,26 @@ import android.widget.TextView
 class LiquidGlassImeService : InputMethodService() {
 
     private val handler = Handler(Looper.getMainLooper())
+    private val voiceResultReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val transcript = intent?.getStringExtra(VoiceInputActivity.EXTRA_TRANSCRIPT)
+                ?.trim().orEmpty()
+            if (transcript.isNotEmpty()) {
+                currentInputConnection?.commitText(transcript, 1)
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val filter = IntentFilter(VoiceInputActivity.ACTION_VOICE_RESULT)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(voiceResultReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(voiceResultReceiver, filter)
+        }
+    }
     private var isShiftActive = false
     private var isCapsLock = false
     private var isArabicLayout = false
@@ -334,20 +357,24 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun launchVoiceInput() {
+        val intent = Intent(this, VoiceInputActivity::class.java).apply {
+            putExtra(VoiceInputActivity.EXTRA_LANGUAGE, if (isArabicLayout) "ar-EG" else "en-US")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         try {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isArabicLayout) "ar-EG" else "en-US")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
             startActivity(intent)
         } catch (_: Exception) {
+            // The activity reports unavailable recognition providers to the user.
         }
     }
 
     override fun onDestroy() {
         isDeleting = false
         handler.removeCallbacks(deleteRunnable)
+        try {
+            unregisterReceiver(voiceResultReceiver)
+        } catch (_: Exception) {
+        }
         super.onDestroy()
     }
 
