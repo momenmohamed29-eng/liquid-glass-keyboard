@@ -1722,6 +1722,10 @@ class LiquidGlassImeService : InputMethodService() {
                 }
             }
 
+            setOnClickListener {
+                vibrateKey()
+                onClick()
+            }
             setOnTouchListener { view, event ->
                 lastRawX = event.rawX
                 lastRawY = event.rawY
@@ -1760,8 +1764,6 @@ class LiquidGlassImeService : InputMethodService() {
                             if (!moved && event.x >= 0f && event.x < view.width &&
                                 event.y >= 0f && event.y < view.height
                             ) {
-                                vibrateKey()
-                                onClick()
                                 view.performClick()
                             }
                         }
@@ -1920,7 +1922,10 @@ class LiquidGlassImeService : InputMethodService() {
             if (finished || !popup.isShowing) return
             val location = IntArray(2)
             scrollView.getLocationOnScreen(location)
-            val localX = rawX - location[0] + scrollView.scrollX
+            val viewportX = rawX - location[0]
+            if (viewportX > scrollView.width - 18) scrollView.scrollBy(14, 0)
+            else if (viewportX < 18) scrollView.scrollBy(-14, 0)
+            val localX = viewportX + scrollView.scrollX
             val localY = rawY - location[1]
             val nextIndex = options.indexOfFirst { option ->
                 localX >= option.left && localX < option.right &&
