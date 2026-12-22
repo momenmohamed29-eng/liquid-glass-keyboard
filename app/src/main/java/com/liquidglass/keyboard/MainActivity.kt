@@ -211,6 +211,124 @@ class MainActivity : AppCompatActivity() {
         if (intent.getBooleanExtra("open_language_settings", false)) {
             languageButton.post { languageButton.performClick() }
         }
+        if (intent.getBooleanExtra("open_toolbar_customizer", false)) {
+            scroll.post { showToolbarCustomizer() }
+        }
+    }
+
+    private fun showToolbarCustomizer() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 12, 24, 8)
+        }
+        val hint = TextView(this).apply {
+            text = "اسحب ترتيب الأدوات باستخدام الأسهم، وأضف أو احذف الأدوات. الترجمة موجودة افتراضيًا ويمكنك تغييرها."
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(0, 0, 0, 18)
+        }
+        content.addView(hint)
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(rows)
+        val countLabel = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(0, 18, 0, 4)
+        }
+        content.addView(countLabel)
+        val countSeek = SeekBar(this).apply {
+            max = 5
+            progress = KeyboardPrefs.getToolbarVisibleCount(this@MainActivity) - 2
+        }
+        countLabel.text = "عدد الأيقونات الظاهرة: ${countSeek.progress + 2}"
+        countSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                countLabel.text = "عدد الأيقونات الظاهرة: ${progress + 2}"
+                KeyboardPrefs.setToolbarVisibleCount(this@MainActivity, progress + 2)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        content.addView(countSeek)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("تخصيص شريط Liquid Glass")
+            .setView(content)
+            .setPositiveButton("تم", null)
+            .create()
+
+        fun renderRows() {
+            rows.removeAllViews()
+            val actions = KeyboardPrefs.getToolbarActions(this)
+            actions.forEachIndexed { index, action ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(0, 5, 0, 5)
+                }
+                val label = TextView(this).apply {
+                    text = toolbarActionName(action)
+                    setTextColor(Color.WHITE)
+                    textSize = 14f
+                }
+                row.addView(label, LinearLayout.LayoutParams(0, 44, 1f))
+                fun smallButton(text: String, enabled: Boolean, click: () -> Unit) {
+                    val button = Button(this).apply {
+                        this.text = text
+                        isEnabled = enabled
+                        setOnClickListener { click() }
+                    }
+                    row.addView(button, LinearLayout.LayoutParams(44, 44))
+                }
+                smallButton("↑", index > 0) {
+                    val changed = actions.toMutableList()
+                    val item = changed.removeAt(index)
+                    changed.add(index - 1, item)
+                    KeyboardPrefs.setToolbarActions(this, changed)
+                    renderRows()
+                }
+                smallButton("↓", index < actions.lastIndex) {
+                    val changed = actions.toMutableList()
+                    val item = changed.removeAt(index)
+                    changed.add(index + 1, item)
+                    KeyboardPrefs.setToolbarActions(this, changed)
+                    renderRows()
+                }
+                smallButton("−", true) {
+                    KeyboardPrefs.setToolbarActions(this, actions.filterNot { it == action })
+                    renderRows()
+                }
+                rows.addView(row)
+            }
+        }
+        renderRows()
+        dialog.setButton(AlertDialog.BUTTON_NEUTRAL, "＋ إضافة أداة", null as android.content.DialogInterface.OnClickListener?)
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val existing = KeyboardPrefs.getToolbarActions(this)
+                val available = KeyboardPrefs.allToolbarActions.filterNot { it in existing }
+                if (available.isNotEmpty()) {
+                    AlertDialog.Builder(this)
+                        .setTitle("إضافة أداة")
+                        .setItems(available.map { toolbarActionName(it) }.toTypedArray()) { _, which ->
+                            KeyboardPrefs.setToolbarActions(this, existing + available[which])
+                            renderRows()
+                        }
+                        .show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun toolbarActionName(action: String): String = when (action) {
+        "translate" -> "الترجمة"
+        "stickers" -> "الملصقات"
+        "emoji" -> "الإيموجي"
+        "clipboard" -> "الحافظة"
+        "text_edit" -> "تعديل النص (نسخ/قص/لصق/تحديد الكل)"
+        "voice" -> "الإملاء الصوتي"
+        "settings" -> "الإعدادات"
+        else -> action
     }
 
     private fun showLanguageDialog(status: TextView) {
