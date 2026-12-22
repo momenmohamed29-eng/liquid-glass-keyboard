@@ -49,6 +49,8 @@ import java.io.File
 import java.io.FileOutputStream
 import android.widget.ScrollView
 import android.text.InputType
+import android.text.TextWatcher
+import android.text.Editable
 
 class LiquidGlassImeService : InputMethodService() {
 
@@ -149,6 +151,8 @@ class LiquidGlassImeService : InputMethodService() {
     private var translationSourceLanguage: String = "auto"
     private var translationTargetLanguage: String = "en"
     private var translationInputField: EditText? = null
+    private var translationOutputView: TextView? = null
+    private var liveTranslationController: LiveTranslationController? = null
     private var translationInputConnection: InputConnection? = null
     private var translationSourceWasSelection = false
     private var translationReplaceLength = 0
@@ -907,62 +911,71 @@ class LiquidGlassImeService : InputMethodService() {
     private fun createTranslationPanel(): View {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = glassPanelDrawable(dp(16), true)
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            background = glassPanelDrawable(dp(15), true)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(TextView(this).apply {
-            text = "الترجمة"
+            text = "ترجمة مباشرة"
             setTextColor(Color.WHITE)
-            textSize = 15f
+            textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        header.addView(TextView(this).apply {
+            text = "تلقائية"
+            setTextColor(0xFFBFC5D0.toInt())
+            textSize = 10f
+        })
         header.addView(makeActionButton("×") {
+            finishLiveTranslation()
             isTranslationPanelVisible = false
-            translationResult = null
+            translationOutputView = null
             setInputView(onCreateInputView())
-        }, LinearLayout.LayoutParams(dp(40), dp(38)))
+        }, LinearLayout.LayoutParams(dp(34), dp(30)))
         panel.addView(header)
+
         val languageRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        fun languageButton(label: String, onClick: () -> Unit): TextView = makeActionButton(label, onClick).apply {
-            textSize = 12f
-            maxLines = 2
-        }
+        fun languageButton(label: String, onClick: () -> Unit): TextView =
+            makeActionButton(label, onClick).apply {
+                textSize = 11f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
         languageRow.addView(languageButton(translationLanguageLabel(translationSourceLanguage)) {
             showTranslationLanguagePicker(true)
-        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        }, LinearLayout.LayoutParams(0, dp(34), 1f))
         languageRow.addView(languageButton("⇄") {
+            clearLiveComposition()
             val oldSource = translationSourceLanguage
             val oldTarget = translationTargetLanguage
-            translationSourceLanguage = oldTarget
+            translationSourceLanguage = if (oldTarget == "auto") "en" else oldTarget
             translationTargetLanguage = if (oldSource == "auto") {
                 if (oldTarget == "en") "ar" else "en"
             } else oldSource
-            translationResult = null
             setInputView(onCreateInputView())
-        }, LinearLayout.LayoutParams(dp(48), dp(42)))
+        }, LinearLayout.LayoutParams(dp(42), dp(34)))
         languageRow.addView(languageButton(translationLanguageLabel(translationTargetLanguage)) {
             showTranslationLanguagePicker(false)
-        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        }, LinearLayout.LayoutParams(0, dp(34), 1f))
         panel.addView(languageRow)
 
         val editor = EditText(this).apply {
             setText(translationDraft)
             setTextColor(Color.WHITE)
             setHintTextColor(0xFFB8BBC1.toInt())
-            hint = "اكتب النص المراد ترجمته…"
-            textSize = 15f
-            minLines = 2
-            maxLines = 4
-            gravity = Gravity.TOP or Gravity.START
+            hint = "اكتب هنا… والترجمة تظهر في المحادثة"
+            textSize = 14f
+            minLines = 1
+            maxLines = 2
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(9), dp(4), dp(9), dp(4))
             background = glassKeyDrawable(false, false)
             showSoftInputOnFocus = false
             isFocusable = true
@@ -971,51 +984,112 @@ class LiquidGlassImeService : InputMethodService() {
             setSelection(text?.length ?: 0)
         }
         translationInputField = editor
-        panel.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(82)).apply {
-            topMargin = dp(7)
-        })
-        val inputActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        inputActions.addView(makeActionButton("لصق من الحافظة") {
-            val clip = clipboardManager.primaryClip?.getItemAt(0)?.coerceToText(this@LiquidGlassImeService)?.toString().orEmpty()
+        panel.addView(editor, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(4) })
+
+        val output = TextView(this).apply {
+            text = translationResult ?: "ستظهر الترجمة هنا أثناء الكتابة"
+            setTextColor(if (translationResult.isNullOrBlank()) 0xFFB8BBC1.toInt() else Color.WHITE)
+            textSize = 13f
+            minHeight = dp(36)
+            maxLines = 2
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            setPadding(dp(9), dp(4), dp(9), dp(4))
+            background = glassKeyDrawable(false, false)
+        }
+        translationOutputView = output
+        panel.addView(output, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40)
+        ).apply { topMargin = dp(4) })
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        actions.addView(makeActionButton("لصق") {
+            val clip = clipboardManager.primaryClip?.getItemAt(0)
+                ?.coerceToText(this@LiquidGlassImeService)?.toString().orEmpty()
             if (clip.isNotBlank()) {
-                translationDraft = clip
-                translationInputField?.setText(clip)
-                translationInputField?.setSelection(clip.length)
-                translationResult = null
-            } else showToolbarMessage("الحافظة لا تحتوي على نص.")
-        }, LinearLayout.LayoutParams(0, dp(40), 1f))
-        inputActions.addView(makeActionButton("مسح") {
-            translationDraft = ""
-            translationInputField?.setText("")
+                editor.setText(clip)
+                editor.setSelection(clip.length)
+            } else showToolbarMessage("الحافظة فارغة.")
+        }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        actions.addView(makeActionButton("مسح") {
+            editor.setText("")
+            clearLiveComposition()
             translationResult = null
-        }, LinearLayout.LayoutParams(dp(70), dp(40)))
-        panel.addView(inputActions)
-        panel.addView(makeActionButton("ترجمة وإدراج ✓") {
-            val source = translationInputField?.text?.toString().orEmpty().trim()
-            translationDraft = source
-            if (source.isBlank()) showToolbarMessage("اكتب النص أو الصقه أولاً.")
-            else translateInKeyboard(source)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
-            topMargin = dp(6)
+            output.text = "ستظهر الترجمة هنا أثناء الكتابة"
+        }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        actions.addView(makeActionButton("تثبيت") {
+            finishLiveTranslation()
+            showToolbarMessage("تم تثبيت الترجمة في المحادثة.")
+        }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        panel.addView(actions)
+
+        editor.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                translationDraft = s?.toString().orEmpty()
+                translationResult = null
+                output.text = if (translationDraft.isBlank()) {
+                    "ستظهر الترجمة هنا أثناء الكتابة"
+                } else "جارٍ تحديث الترجمة…"
+                output.setTextColor(0xFFB8BBC1.toInt())
+                requestLiveTranslation(translationDraft)
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
         })
-        translationResult?.takeIf { it.isNotBlank() }?.let { translated ->
-            panel.addView(TextView(this).apply {
-                text = translated
-                setTextColor(Color.WHITE)
-                textSize = 15f
-                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-                setPadding(dp(10), dp(9), dp(10), dp(9))
-                background = glassKeyDrawable(false, false)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(6)
-            })
-            panel.addView(makeActionButton("إدراج الترجمة") {
-                insertTranslationResult(translated)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
-                topMargin = dp(6)
-            })
+        editor.post {
+            if (translationDraft.isNotBlank()) requestLiveTranslation(translationDraft)
         }
         return panel
+    }
+
+    private fun requestLiveTranslation(source: String) {
+        if (!isTranslationPanelVisible || source.isBlank()) {
+            if (source.isBlank()) clearLiveComposition()
+            return
+        }
+        if (isSensitiveEditor() || !KeyboardPrefs.isTranslationEnabled(this)) return
+        val connection = translationInputConnection ?: currentInputConnection ?: return
+        translationInputConnection = connection
+        val controller = liveTranslationController ?: LiveTranslationController(
+            this,
+            onResult = { translated ->
+                if (isTranslationPanelVisible && currentInputConnection === connection &&
+                    translationInputConnection === connection
+                ) {
+                    translationResult = translated
+                    translationOutputView?.apply {
+                        text = translated
+                        setTextColor(Color.WHITE)
+                    }
+                    runCatching { connection.setComposingText(translated, 1) }
+                }
+            },
+            onError = { message ->
+                if (isTranslationPanelVisible) {
+                    translationOutputView?.apply {
+                        text = message
+                        setTextColor(0xFFFFB4B4.toInt())
+                    }
+                }
+            }
+        ).also { liveTranslationController = it }
+        controller.request(source, translationSourceLanguage, translationTargetLanguage)
+    }
+
+    private fun clearLiveComposition() {
+        liveTranslationController?.cancelPending()
+        translationResult = null
+        runCatching { translationInputConnection?.setComposingText("", 1) }
+    }
+
+    private fun finishLiveTranslation() {
+        liveTranslationController?.cancelPending()
+        runCatching { translationInputConnection?.finishComposingText() }
     }
 
     private fun insertTranslationResult(translated: String) {
@@ -1032,10 +1106,12 @@ class LiquidGlassImeService : InputMethodService() {
             }
         }
         connection.commitText(translated, 1)
+        finishLiveTranslation()
         translationResult = null
         translationSourceText = ""
         translationDraft = ""
         translationInputField = null
+        translationOutputView = null
         translationInputConnection = null
         translationSourceWasSelection = false
         translationReplaceLength = 0
@@ -1067,7 +1143,8 @@ class LiquidGlassImeService : InputMethodService() {
                 translationTargetLanguage = if (currentLanguage.isArabic) "en" else "ar"
                 translationReplaceLength = 0
                 translationResult = null
-                isQuickSettingsVisible = true
+                isQuickSettingsVisible = false
+                isClipboardPanelVisible = false
                 isTranslationPanelVisible = true
                 setInputView(onCreateInputView())
             }
@@ -1157,99 +1234,30 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun showTranslationLanguagePicker(source: Boolean) {
-        val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().sorted()
-        val codes = if (source) listOf("auto") + supported else supported
-        val labels = codes.map { translationLanguageLabel(it) }.toTypedArray()
-        val current = if (source) translationSourceLanguage else translationTargetLanguage
-        val selected = codes.indexOf(current).coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle(if (source) "لغة النص الأصلي" else "لغة الترجمة")
-            .setSingleChoiceItems(labels, selected) { dialog, which ->
-                if (source) translationSourceLanguage = codes[which]
-                else translationTargetLanguage = codes[which]
-                translationResult = null
-                dialog.dismiss()
-                setInputView(onCreateInputView())
-            }
-            .setNegativeButton("إلغاء", null)
-            .show()
+        runCatching {
+            val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().sorted()
+            val codes = if (source) listOf("auto") + supported else supported
+            val labels = codes.map { translationLanguageLabel(it) }.toTypedArray()
+            val current = if (source) translationSourceLanguage else translationTargetLanguage
+            val selected = codes.indexOf(current).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle(if (source) "لغة النص الأصلي" else "لغة الترجمة")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    clearLiveComposition()
+                    if (source) translationSourceLanguage = codes[which]
+                    else translationTargetLanguage = codes[which]
+                    dialog.dismiss()
+                    setInputView(onCreateInputView())
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+        }.onFailure {
+            showToolbarMessage("تعذر فتح قائمة اللغات. حاول مرة أخرى.")
+        }
     }
 
     private fun translateInKeyboard(source: String) {
-        if (isSensitiveEditor()) {
-            showToolbarMessage("لا يمكن ترجمة محتوى حقل حساس.")
-            return
-        }
-        val connectionAtRequest = translationInputConnection ?: currentInputConnection ?: return
-        val requestedSource = translationSourceLanguage
-        val requestedTarget = translationTargetLanguage
-        fun translateWith(sourceCode: String) {
-            if (currentInputConnection !== connectionAtRequest ||
-                !KeyboardPrefs.isTranslationEnabled(this)
-            ) return
-            if (sourceCode == requestedTarget) {
-                showToolbarMessage("لغة المصدر والهدف متطابقتان. غيّر إحدى اللغتين.")
-                return
-            }
-            activeTranslator?.close()
-            val translator = Translation.getClient(
-                TranslatorOptions.Builder()
-                    .setSourceLanguage(sourceCode)
-                    .setTargetLanguage(requestedTarget)
-                    .build()
-            )
-            activeTranslator = translator
-            showToolbarMessage("جارٍ تجهيز الترجمة…")
-            translator.downloadModelIfNeeded()
-                .addOnSuccessListener downloadSuccess@{
-                    if (activeTranslator !== translator ||
-                        currentInputConnection !== connectionAtRequest ||
-                        !KeyboardPrefs.isTranslationEnabled(this)
-                    ) {
-                        translator.close()
-                        return@downloadSuccess
-                    }
-                    translator.translate(source)
-                        .addOnSuccessListener translateSuccess@{ translated ->
-                            if (activeTranslator !== translator ||
-                                currentInputConnection !== connectionAtRequest ||
-                                !KeyboardPrefs.isTranslationEnabled(this)
-                            ) return@translateSuccess
-                            translationResult = translated
-                            insertTranslationResult(translated)
-                        }
-                        .addOnFailureListener translateFailure@{ error ->
-                            if (activeTranslator !== translator) return@translateFailure
-                            showToolbarMessage("تعذرت الترجمة: " + (error.localizedMessage ?: "خطأ غير معروف"))
-                        }
-                }
-                .addOnFailureListener downloadFailure@{ error ->
-                    if (activeTranslator !== translator) return@downloadFailure
-                    showToolbarMessage("تعذر تجهيز نموذج اللغة: " + (error.localizedMessage ?: "تحقق من الاتصال"))
-                }
-        }
-
-        if (requestedSource != "auto") {
-            translateWith(requestedSource)
-        } else {
-            showToolbarMessage("جارٍ اكتشاف لغة النص…")
-            val identifier = LanguageIdentification.getClient()
-            identifier.identifyLanguage(source)
-                .addOnSuccessListener { detected ->
-                    identifier.close()
-                    if (detected == "und") {
-                        showToolbarMessage("لم أستطع تحديد اللغة بدقة. اختر لغة المصدر يدويًا.")
-                    } else if (detected !in com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()) {
-                        showToolbarMessage("اللغة المكتشفة غير مدعومة حاليًا في الترجمة.")
-                    } else {
-                        translateWith(detected)
-                    }
-                }
-                .addOnFailureListener { error ->
-                    identifier.close()
-                    showToolbarMessage("فشل اكتشاف اللغة: " + (error.localizedMessage ?: "خطأ غير معروف"))
-                }
-        }
+        requestLiveTranslation(source)
     }
 
     private fun commitKeyboardText(value: String) {
