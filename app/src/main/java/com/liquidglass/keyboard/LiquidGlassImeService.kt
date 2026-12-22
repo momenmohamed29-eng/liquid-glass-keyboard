@@ -154,6 +154,8 @@ class LiquidGlassImeService : InputMethodService() {
     private var translationInputField: EditText? = null
     private var translationOutputView: TextView? = null
     private var translationStatusView: TextView? = null
+    private var translationStatusLabel: TextView? = null
+    private var translationErrorNotified = false
     private var liveTranslationController: LiveTranslationController? = null
     private var translationInputConnection: InputConnection? = null
     private var translationSourceWasSelection = false
@@ -944,11 +946,22 @@ class LiquidGlassImeService : InputMethodService() {
         }
         translationStatusView = status
         languageRow.addView(status, LinearLayout.LayoutParams(dp(20), dp(32)))
+        val statusLabel = TextView(this).apply {
+            text = ""
+            textSize = 9f
+            maxLines = 1
+            visibility = View.GONE
+            setTextColor(0xFFFF6B73.toInt())
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        translationStatusLabel = statusLabel
+        languageRow.addView(statusLabel, LinearLayout.LayoutParams(dp(62), dp(32)))
         languageRow.addView(languageButton("×") {
             finishLiveTranslation()
             isTranslationPanelVisible = false
             translationOutputView = null
             translationStatusView = null
+            translationStatusLabel = null
             setInputView(onCreateInputView())
         }, LinearLayout.LayoutParams(dp(32), dp(32)))
         panel.addView(languageRow)
@@ -1022,6 +1035,11 @@ class LiquidGlassImeService : InputMethodService() {
                         setTextColor(0xFF70D6A2.toInt())
                         contentDescription = "الترجمة تعمل"
                     }
+                    translationStatusLabel?.apply {
+                        text = ""
+                        visibility = View.GONE
+                    }
+                    translationErrorNotified = false
                     runCatching { connection.setComposingText(translated, 1) }
                 }
             },
@@ -1032,7 +1050,30 @@ class LiquidGlassImeService : InputMethodService() {
                         setTextColor(0xFFFF5B63.toInt())
                         contentDescription = "تعذر تنفيذ الترجمة"
                     }
-                    showToolbarMessage("تعذرت الترجمة: افحص اتصال الإنترنت وتوفر حزمة اللغة ثم حاول مجددًا.")
+                    translationStatusLabel?.apply {
+                        text = "تعذر التحميل"
+                        visibility = View.VISIBLE
+                    }
+                    if (!translationErrorNotified) {
+                        translationErrorNotified = true
+                        showToolbarMessage("تعذرت الترجمة. افحص الإنترنت أو أعد تنزيل حزمة اللغة.")
+                    }
+                }
+            },
+            onStatus = { state ->
+                if (isTranslationPanelVisible) {
+                    translationStatusView?.apply {
+                        text = "●"
+                        setTextColor(0xFFFFD166.toInt())
+                        contentDescription = if (state == "downloading") {
+                            "جارٍ تجهيز حزمة اللغة"
+                        } else "جارٍ تنفيذ الترجمة"
+                    }
+                    translationStatusLabel?.apply {
+                        text = if (state == "downloading") "تجهيز اللغة" else ""
+                        visibility = if (state == "downloading") View.VISIBLE else View.GONE
+                        setTextColor(0xFFFFD166.toInt())
+                    }
                 }
             }
         ).also { liveTranslationController = it }
@@ -1087,6 +1128,7 @@ class LiquidGlassImeService : InputMethodService() {
         translationInputField = null
         translationOutputView = null
         translationStatusView = null
+        translationStatusLabel = null
         translationInputConnection = null
         translationSourceWasSelection = false
         translationReplaceLength = 0
@@ -1121,6 +1163,7 @@ class LiquidGlassImeService : InputMethodService() {
                 } else savedTarget
                 translationReplaceLength = 0
                 translationResult = null
+                translationErrorNotified = false
                 isQuickSettingsVisible = false
                 isClipboardPanelVisible = false
                 isTranslationPanelVisible = true
