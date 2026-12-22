@@ -1733,7 +1733,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val query = EditText(this).apply {
             hint = "ابحث في النصوص المحفوظة والنسخ الحديثة"
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
         val results = LinearLayout(this).apply {
