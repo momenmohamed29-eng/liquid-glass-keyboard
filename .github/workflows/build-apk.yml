@@ -9,7 +9,15 @@ concurrency:
 on:
   push:
     branches: [ dev/keyboard-foundation ]
+  # Scheduled quality pass. GitHub executes schedule events from the repository's
+  # default branch; this schedule becomes active only after this workflow is
+  # present on that default branch.
+  schedule:
+    - cron: "23 */6 * * *"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -57,8 +65,8 @@ jobs:
 
           if [ -n "$SDK_TOOLS" ]; then
             export PATH="$SDK_TOOLS:$ANDROID_HOME/platform-tools:$PATH"
-            yes | sdkmanager --licenses || true
-            sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0" || true
+            yes | sdkmanager --licenses
+            sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0"
           else
             mkdir -p "$ANDROID_HOME/cmdline-tools"
             curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
@@ -68,10 +76,28 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0"
           fi
 
+      - name: Check patch whitespace and conflict markers
+        run: |
+          git diff --check
+          if grep -RInE '^(<<<<<<<|=======|>>>>>>>)' app/src/main app/src/test; then
+            echo "Merge-conflict markers found in source or tests."
+            exit 1
+          fi
+
       - name: Run unit tests
         run: |
           for attempt in 1 2 3; do
             if gradle testDebugUnitTest --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
+          done
+          exit 1
+
+      - name: Run Android lint
+        run: |
+          for attempt in 1 2 3; do
+            if gradle lintDebug --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
