@@ -1873,7 +1873,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val radius = dp(radiusDp).toFloat()
         val baseColors = when {
-            pressed -> intArrayOf(glassColor(0x88FFFFFF), glassColor(0x55FFFFFF), glassColor(0x33FFFFFF))
+            pressed -> intArrayOf(glassColor(0x88FFFFFF.toInt()), glassColor(0x55FFFFFF), glassColor(0x33FFFFFF))
             utility -> intArrayOf(glassColor(0x38FFFFFF), glassColor(0x24FFFFFF), glassColor(0x12FFFFFF))
             else -> intArrayOf(glassColor(0x28FFFFFF), glassColor(0x18FFFFFF), glassColor(0x0EFFFFFF))
         }
@@ -2274,7 +2274,7 @@ class LiquidGlassImeService : InputMethodService() {
         val imeWindow = getWindow()?.window ?: return
         runCatching {
             imeWindow.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            val blurAvailable = windowManager.isCrossWindowBlurEnabled
+            val blurAvailable = getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled
             imeWindow.setBackgroundBlurRadius(if (blurAvailable) dp(42) else 0)
             imeWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             imeWindow.setDimAmount(0f)
