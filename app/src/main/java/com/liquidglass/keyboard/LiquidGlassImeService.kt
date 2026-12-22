@@ -131,6 +131,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var suggestionContainer: HorizontalScrollView? = null
     private val suggestionViews = mutableListOf<TextView>()
     private var lastRenderedSuggestions: List<KeyboardSuggestion> = emptyList()
+    private var suggestionRequestId = 0
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
@@ -515,6 +516,8 @@ class LiquidGlassImeService : InputMethodService() {
     private fun updateSmartSuggestions() {
         val strip = suggestionStrip ?: return
         val toolbar = toolbarView ?: return
+        suggestionRequestId += 1
+        val requestId = suggestionRequestId
         val editor = currentInputEditorInfo
         val inputType = editor?.inputType ?: 0
         val variation = inputType and android.text.InputType.TYPE_MASK_VARIATION
@@ -523,15 +526,30 @@ class LiquidGlassImeService : InputMethodService() {
             variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
             variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
         val before = if (isSensitive) null else currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
-        val suggestions = if (isSensitive || !KeyboardPrefs.isShowSuggestionsEnabled(this) || before.isNullOrBlank()) {
-            emptyList()
-        } else {
-            val prefix = Regex("[\\p{L}]+$").find(before.trimEnd())?.value.orEmpty()
-            val dictionaryCandidates = if (prefix.isNotEmpty() && before.lastOrNull()?.isWhitespace() != true) {
-                KeyboardDictionary.completions(this, prefix, currentLanguage.isArabic)
-            } else emptyList()
-            SmartSuggestionEngine.suggest(before, currentLanguage.isArabic, dictionaryCandidates)
+        if (isSensitive || !KeyboardPrefs.isShowSuggestionsEnabled(this) || before.isNullOrBlank()) {
+            renderSuggestions(emptyList())
+            return
         }
+
+        val isArabic = currentLanguage.isArabic
+        val immediate = SmartSuggestionEngine.suggest(before, isArabic)
+        renderSuggestions(immediate)
+
+        // The bundled 50k-word dictionary is indexed in the background. Never
+        // perform asset I/O or a full index build while the user is typing.
+        val prefix = Regex("[\\\\p{L}]+$").find(before.trimEnd())?.value.orEmpty()
+        if (prefix.length >= 2 && before.lastOrNull()?.isWhitespace() != true) {
+            KeyboardDictionary.completionsAsync(this, prefix, isArabic) { candidates ->
+                if (requestId != suggestionRequestId) return@completionsAsync
+                val latest = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
+                if (latest != before) return@completionsAsync
+                renderSuggestions(SmartSuggestionEngine.suggest(before, isArabic, candidates))
+            }
+        }
+    }
+
+    private fun renderSuggestions(suggestions: List<KeyboardSuggestion>) {
+        val strip = suggestionStrip ?: return
         if (suggestions == lastRenderedSuggestions) return
         lastRenderedSuggestions = suggestions
         suggestionContainer?.visibility = if (suggestions.isEmpty()) View.GONE else View.VISIBLE
