@@ -125,7 +125,6 @@ val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
                         } catch (failure: Exception) {
                             lastFailure = failure
                             temporaryFile.delete()
-                            if (attempt < 1) Thread.sleep(attempt * 2_000L)
                         }
                     }
                 }
