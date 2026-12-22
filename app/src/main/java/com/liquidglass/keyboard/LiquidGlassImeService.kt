@@ -142,9 +142,9 @@ class LiquidGlassImeService : InputMethodService() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    Color.argb((154 - alpha / 5).coerceIn(120, 154), 47, 49, 54),
-                    Color.argb((137 - alpha / 5).coerceIn(105, 137), 22, 23, 27),
-                    Color.argb((166 - alpha / 5).coerceIn(130, 166), 10, 11, 14)
+                    Color.argb((104 - alpha / 4).coerceIn(62, 104), 206, 209, 214),
+                    Color.argb((78 - alpha / 4).coerceIn(42, 78), 83, 86, 92),
+                    Color.argb((92 - alpha / 4).coerceIn(48, 92), 18, 19, 22)
                 )
             ).apply {
                 cornerRadii = floatArrayOf(
@@ -1073,10 +1073,10 @@ class LiquidGlassImeService : InputMethodService() {
         val radius = dp(radiusDp).toFloat()
         val base = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x66777A80, 0x44444850, 0x3323262B)
+            intArrayOf(0x667C7E82, 0x44565A60, 0x3324262A)
         ).apply {
             cornerRadius = radius
-            setStroke(dp(1), if (accent) 0x77FFFFFF else 0x44FFFFFF)
+            setStroke(dp(1), if (accent) 0x88FFFFFF else 0x55FFFFFF)
         }
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
