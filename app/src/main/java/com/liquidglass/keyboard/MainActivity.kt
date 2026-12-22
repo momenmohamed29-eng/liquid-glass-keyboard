@@ -21,8 +21,8 @@ import androidx.appcompat.app.AppCompatActivity
 class MainActivity : AppCompatActivity() {
     private val ink = Color.rgb(7, 10, 16)
     private val textPrimary = Color.rgb(245, 248, 255)
-    private val textSecondary = Color.rgb(157, 177, 204)
-    private val line = Color.rgb(69, 98, 132)
+    private val textSecondary = Color.rgb(183, 185, 190)
+    private val line = Color.rgb(82, 84, 90)
     private val accent = Color.rgb(255, 65, 83)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
         })
         hero.addView(TextView(this).apply {
             text = "KEYBOARD SETTINGS"
-            setTextColor(Color.rgb(128, 194, 235))
+            setTextColor(Color.rgb(198, 200, 205))
             textSize = 10f
             letterSpacing = 0.18f
             setPadding(0, dp(3), 0, dp(10))
@@ -65,7 +65,7 @@ class MainActivity : AppCompatActivity() {
         })
         hero.addView(TextView(this).apply {
             text = "اللغة النشطة: ${activeLanguage.name}  •  MOZERA 2.1"
-            setTextColor(Color.rgb(184, 220, 246))
+            setTextColor(Color.rgb(218, 220, 224))
             textSize = 12f
             setPadding(0, dp(14), 0, 0)
         })
@@ -84,23 +84,13 @@ class MainActivity : AppCompatActivity() {
         val language = section("اللغات والتخطيط", "إدارة لغة الكتابة وسلوك مفاتيح التبديل")
         val languageStatus = TextView(this).apply {
             text = "لغة الكتابة الحالية: ${activeLanguage.name}"
-            setTextColor(Color.rgb(143, 211, 247))
+            setTextColor(Color.rgb(210, 212, 216))
             textSize = 14f
             setPadding(dp(2), dp(4), dp(2), dp(12))
         }
         language.addView(languageStatus)
         language.addView(actionButton("إدارة لغات الكتابة", "🌐") { showLanguageDialog(languageStatus) })
-        language.addView(actionButton("اختيار شكل توزيع المفاتيح", "▦") {
-            val labels = arrayOf("Google Style", "iPhone Style", "Samsung Style")
-            val values = arrayOf("google", "ios", "samsung")
-            val selected = values.indexOf(KeyboardPrefs.getKeyboardStyle(this)).coerceAtLeast(0)
-            AlertDialog.Builder(this).setTitle("نمط لوحة المفاتيح")
-                .setSingleChoiceItems(labels, selected) { dialog, which ->
-                    KeyboardPrefs.setKeyboardStyle(this, values[which])
-                    sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
-                    dialog.dismiss()
-                }.setNegativeButton("إغلاق", null).show()
-        })
+        language.addView(infoRow("تخطيط المفاتيح", "تخطيط MOZERA القياسي: QWERTY للإنجليزية وتخطيط عربي موحّد مع ثبات زر الحذف وزر اللغة. أزلنا ملفات التخطيط التجريبية غير المتناسقة."))
         language.addView(actionButton("وظيفة زر تبديل اللغة", "⇄") {
             val labels = arrayOf("التبديل الفوري للغة التالية", "فتح قائمة اللغات")
             val selected = if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") 1 else 0
