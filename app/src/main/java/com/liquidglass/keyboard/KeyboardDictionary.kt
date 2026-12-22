@@ -28,7 +28,7 @@ object KeyboardDictionary {
         isArabic: Boolean,
         onResult: (List<String>) -> Unit
     ) {
-        val normalizedPrefix = normalize(prefix)
+        val normalizedPrefix = KeyboardTextNormalizer.normalize(prefix)
         if (normalizedPrefix.isEmpty()) {
             onResult(emptyList())
             return
@@ -50,8 +50,8 @@ object KeyboardDictionary {
                 index.byFirstTwoLetters[normalizedPrefix.take(2)].orEmpty()
             }
             val candidates = bucket.asSequence()
-                .filter { normalize(it).startsWith(normalizedPrefix) && normalize(it) != normalizedPrefix }
-                .distinctBy { normalize(it) }
+                .filter { KeyboardTextNormalizer.normalize(it).startsWith(normalizedPrefix) && KeyboardTextNormalizer.normalize(it) != normalizedPrefix }
+                .distinctBy { KeyboardTextNormalizer.normalize(it) }
                 .take(3)
                 .toList()
             mainHandler.post { onResult(candidates) }
@@ -74,7 +74,7 @@ object KeyboardDictionary {
         val first = mutableMapOf<Char, MutableList<String>>()
         val firstTwo = mutableMapOf<String, MutableList<String>>()
         words.forEach { word ->
-            val normalized = normalize(word)
+            val normalized = KeyboardTextNormalizer.normalize(word)
             if (normalized.isNotEmpty()) {
                 first.getOrPut(normalized.first()) { mutableListOf() }.add(word)
                 if (normalized.length >= 2) {
@@ -85,7 +85,4 @@ object KeyboardDictionary {
         return Index(first, firstTwo)
     }
 
-    private fun normalize(value: String): String = value.trim()
-        .lowercase()
-        .replace(Regex("[ًٌٍَُِّْـ]"), "")
 }
