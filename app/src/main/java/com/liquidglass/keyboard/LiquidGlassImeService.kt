@@ -230,8 +230,9 @@ class LiquidGlassImeService : InputMethodService() {
             )
         }
 
-        val activeRows = if (isSymbolsLayout) symbolRows else
-            KeyboardLanguages.rowsForStyle(currentLanguage, KeyboardPrefs.getKeyboardStyle(this))
+        val activeRows = if (isSymbolsLayout) {
+            if (isSymbolsSecondPage) extraSymbolRows else symbolRows
+        } else KeyboardLanguages.rowsForStyle(currentLanguage, KeyboardPrefs.getKeyboardStyle(this))
 
         // Apply numeric-row and Arabic-digit preferences to the live keyboard.
         if (!isSymbolsLayout && KeyboardPrefs.isShowNumRow(this)) {
@@ -403,18 +404,34 @@ class LiquidGlassImeService : InputMethodService() {
         val emojiBtn = makeActionButton("☺") {
             isEmojiPanelVisible = !isEmojiPanelVisible
             setInputView(onCreateInputView())
-        }
+        }.apply { contentDescription = "الإيموجي"; textSize = 20f }
         bottomRow.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        val languageButton = makeActionButton("文") {
+        val symbolsButton = makeActionButton(if (isSymbolsLayout) "ABC" else "?١٢٣") {
+            if (isSymbolsLayout) { isSymbolsLayout = false; isSymbolsSecondPage = false }
+            else { isSymbolsLayout = true; isSymbolsSecondPage = false }
+            setInputView(onCreateInputView())
+        }.apply { contentDescription = "الأرقام والرموز"; textSize = 12f }
+        symbolsButton.setOnLongClickListener {
+            if (isSymbolsLayout) { isSymbolsSecondPage = !isSymbolsSecondPage; setInputView(onCreateInputView()) }
+            true
+        }
+        val languageButton = makeActionButton("🌐") {
             if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") showLanguagePicker()
             else switchPrimaryLanguage()
-        }.apply { contentDescription = "تبديل اللغة" }
-        bottomRow.addView(languageButton, LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.MATCH_PARENT))
-        bottomRow.addView(emojiBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.8f))
-        bottomRow.addView(spacer(dp(3)))
-        bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.5f))
-        bottomRow.addView(spacer(dp(3)))
-        bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        }.apply { contentDescription = "تبديل اللغة"; textSize = 18f }
+        val commaButton = makeActionButton("،") {
+            currentInputConnection?.commitText(if (currentLanguage.isArabic) "،" else ",", 1)
+        }.apply { contentDescription = "فاصلة"; textSize = 18f }
+        val periodButton = makeActionButton(".") {
+            currentInputConnection?.commitText(".", 1)
+        }.apply { contentDescription = "نقطة"; textSize = 18f }
+        bottomRow.addView(symbolsButton, LinearLayout.LayoutParams(dp(54), ViewGroup.LayoutParams.MATCH_PARENT))
+        bottomRow.addView(emojiBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
+        bottomRow.addView(languageButton, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
+        bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.2f))
+        bottomRow.addView(commaButton, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
+        bottomRow.addView(periodButton, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
+        bottomRow.addView(enterBtn, LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT))
         if (!isEmojiPanelVisible) root.addView(bottomRow)
         updateSmartSuggestions()
 
