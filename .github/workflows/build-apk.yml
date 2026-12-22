@@ -31,6 +31,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
 
       # This repository key is for development/debug APKs only. Keeping
       # it fixed makes every CI APK install as an update over the previous one.
@@ -68,17 +70,10 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0"
           fi
 
-      - name: Create Gradle Wrapper if missing
-        run: |
-          if [ ! -f ./gradlew ]; then
-            gradle wrapper --gradle-version 8.7 --distribution-type bin
-          fi
-          chmod +x ./gradlew
-
       - name: Run unit tests
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew testDebugUnitTest --stacktrace; then
+            if gradle testDebugUnitTest --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
@@ -88,7 +83,7 @@ jobs:
       - name: Build Debug APK
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew assembleDebug --stacktrace; then
+            if gradle assembleDebug --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
