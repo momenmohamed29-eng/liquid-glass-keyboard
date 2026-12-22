@@ -77,7 +77,7 @@ object KeyboardPrefs {
 
     // Spacebar can show the active language, a future brand mark, or stay visually blank.
     fun getSpacebarContent(context: Context): String =
-        prefs(context).getString(KEY_SPACEBAR_CONTENT, "language")
+        prefs(context).getString(KEY_SPACEBAR_CONTENT, "brand")
             ?.takeIf { it in setOf("language", "brand", "hidden") } ?: "language"
 
     fun setSpacebarContent(context: Context, mode: String) {
