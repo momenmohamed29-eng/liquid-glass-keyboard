@@ -52,4 +52,11 @@ class SmartSuggestionEngineTest {
         assertTrue(SmartSuggestionEngine.suggest("", true).isEmpty())
         assertTrue(SmartSuggestionEngine.suggest("hello !!!", false).isEmpty())
     }
+    @Test
+    fun lastWordPrefixSupportsArabicAndEnglish() {
+        assertEquals("keyboard", SmartSuggestionEngine.lastWordPrefix("type keyboard"))
+        assertEquals("الكيبورد", SmartSuggestionEngine.lastWordPrefix("اكتب الكيبورد"))
+        assertEquals("", SmartSuggestionEngine.lastWordPrefix("hello 123"))
+    }
+
 }
