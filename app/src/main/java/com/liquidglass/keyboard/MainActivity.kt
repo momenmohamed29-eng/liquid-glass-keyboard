@@ -202,11 +202,7 @@ class MainActivity : AppCompatActivity() {
         })
         card.addView(android.view.View(this).apply { setBackgroundColor(line) },
             fullWidth().apply { height = dp(1); bottomMargin = dp(10) })
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(7), 0, dp(7))
-            addView(card, fullWidth())
-        }
+        return card
     }
 
     private fun infoRow(title: String, description: String): LinearLayout {
