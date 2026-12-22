@@ -4,6 +4,10 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+import android.net.Uri
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -52,6 +56,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var isCapsLock = false
     private var isSymbolsLayout = false
     private var isEmojiPanelVisible = false
+    private var isStickerPanelVisible = false
     private val currentLanguage: KeyboardLanguage
         get() = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
     private var isDeleting = false
@@ -107,34 +112,45 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(3).toFloat()
         }
 
-        val symBtn = makeActionButton(if (isSymbolsLayout) "ABC" else "?123") {
-            isSymbolsLayout = !isSymbolsLayout
-            setInputView(onCreateInputView())
-        }
-        val voiceBtn = makeActionButton("🎤") { launchVoiceInput() }
-        val settingsBtn = makeActionButton("⚙") {
-            startActivity(Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val toolbarActions = KeyboardPrefs.getToolbarActions(this)
+        val visibleToolbarActions = toolbarActions.take(KeyboardPrefs.getToolbarVisibleCount(this))
+        visibleToolbarActions.forEach { action ->
+            val button = makeActionButton(toolbarIcon(action)) { runToolbarAction(action) }
+            topBar.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(2)
             })
         }
-
-        topBar.addView(symBtn)
-        topBar.addView(spacer(dp(6)))
-        topBar.addView(voiceBtn)
-        topBar.addView(spacer(dp(6)))
-        topBar.addView(settingsBtn)
+        val hiddenActions = toolbarActions.drop(visibleToolbarActions.size)
+        if (hiddenActions.isNotEmpty()) {
+            topBar.addView(makeActionButton("⋯") {
+                AlertDialog.Builder(this)
+                    .setTitle("المزيد من الأدوات")
+                    .setItems(hiddenActions.map { toolbarLabel(it) }.toTypedArray()) { _, which ->
+                        runToolbarAction(hiddenActions[which])
+                    }
+                    .show()
+            }, LinearLayout.LayoutParams(0, dp(42), 0.8f))
+        }
+        topBar.addView(makeActionButton("✎") {
+            startActivity(Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("open_toolbar_customizer", true)
+            })
+        }, LinearLayout.LayoutParams(0, dp(42), 0.8f))
         root.addView(topBar)
 
-        if (isEmojiPanelVisible) {
+        if (isEmojiPanelVisible || isStickerPanelVisible) {
             val emojiPanel = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(0, dp(7), 0, dp(7))
             }
-            listOf("😀", "😂", "🥰", "😍", "😊", "👍", "❤️", "🔥").forEach { emoji ->
+            (if (isStickerPanelVisible) listOf("🌟", "💎", "🎉", "❤️", "🔥", "👏", "😍", "😂") else listOf("😀", "😂", "🥰", "😍", "😊", "👍", "❤️", "🔥")).forEach { emoji ->
                 val emojiKey = makeActionButton(emoji) {
                     currentInputConnection?.commitText(emoji, 1)
                     isEmojiPanelVisible = false
+                    isStickerPanelVisible = false
                     setInputView(onCreateInputView())
                 }
                 emojiPanel.addView(emojiKey, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
@@ -333,6 +349,93 @@ class LiquidGlassImeService : InputMethodService() {
         root.addView(bottomRow)
 
         return root
+    }
+
+    private fun toolbarIcon(action: String): String = when (action) {
+        "translate" -> "文"
+        "stickers" -> "✦"
+        "emoji" -> "☺"
+        "clipboard" -> "▣"
+        "text_edit" -> "✂"
+        "voice" -> "🎤"
+        "settings" -> "⚙"
+        else -> "•"
+    }
+
+    private fun toolbarLabel(action: String): String = when (action) {
+        "translate" -> "ترجمة"
+        "stickers" -> "ملصقات"
+        "emoji" -> "إيموجي"
+        "clipboard" -> "الحافظة"
+        "text_edit" -> "تعديل النص"
+        "voice" -> "إملاء صوتي"
+        "settings" -> "الإعدادات"
+        else -> action
+    }
+
+    private fun runToolbarAction(action: String) {
+        when (action) {
+            "translate" -> {
+                val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
+                val text = if (selected.isNotBlank()) selected else
+                    currentInputConnection?.getTextBeforeCursor(500, 0)?.toString().orEmpty()
+                val uri = Uri.parse("https://translate.google.com/?sl=auto&tl=en&text=" + Uri.encode(text) + "&op=translate")
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Exception) {
+                    showToolbarMessage("تعذر فتح خدمة الترجمة")
+                }
+            }
+            "stickers" -> {
+                isStickerPanelVisible = true
+                isEmojiPanelVisible = false
+                setInputView(onCreateInputView())
+            }
+            "emoji" -> {
+                isEmojiPanelVisible = true
+                isStickerPanelVisible = false
+                setInputView(onCreateInputView())
+            }
+            "clipboard" -> showClipboardDialog()
+            "text_edit" -> showTextEditDialog()
+            "voice" -> launchVoiceInput()
+            "settings" -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private fun showClipboardDialog() {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val text = if (clipboard.hasPrimaryClip()) {
+            clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        } else ""
+        val options = if (text.isBlank()) arrayOf("لا يوجد نص حالي في الحافظة") else arrayOf("لصق النص الحالي", "نسخ النص المحدد")
+        AlertDialog.Builder(this)
+            .setTitle("الحافظة")
+            .setItems(options) { _, which ->
+                if (text.isNotBlank() && which == 0) currentInputConnection?.commitText(text, 1)
+                else if (which == 1) copySelectedText()
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun showTextEditDialog() {
+        val actions = arrayOf("نسخ", "قص", "لصق", "تحديد الكل")
+        val ids = intArrayOf(android.R.id.copy, android.R.id.cut, android.R.id.paste, android.R.id.selectAll)
+        AlertDialog.Builder(this)
+            .setTitle("تعديل النص")
+            .setItems(actions) { _, which ->
+                currentInputConnection?.performContextMenuAction(ids[which])
+            }
+            .show()
+    }
+
+    private fun copySelectedText() {
+        currentInputConnection?.performContextMenuAction(android.R.id.copy)
+    }
+
+    private fun showToolbarMessage(message: String) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
     }
 
     // TextView avoids Android Button's per-label minimum widths and built-in insets.
