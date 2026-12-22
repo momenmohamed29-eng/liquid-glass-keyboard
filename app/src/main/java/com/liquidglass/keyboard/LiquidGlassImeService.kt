@@ -79,6 +79,11 @@ class LiquidGlassImeService : InputMethodService() {
                 startInlineVoice()
             }
         }
+        else {
+            // Rebuild after returning from settings or the system image picker
+            // so newly saved clipboard images are visible immediately.
+            handler.post { setInputView(onCreateInputView()) }
+        }
     }
     override fun onCreate() {
         super.onCreate()
