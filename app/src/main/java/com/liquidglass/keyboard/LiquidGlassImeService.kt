@@ -239,8 +239,8 @@ class LiquidGlassImeService : InputMethodService() {
         makeGlassKey(text, true, onClick)
 
     private fun makeGlassKey(text: String, utility: Boolean, onClick: () -> Unit): TextView {
-        val normalFill = if (utility) 0x554B83D8 else 0x332FFFFFF
-        val pressedFill = if (utility) 0x8878AFFF.toInt() else 0x665D789A
+        val normalFill = if (utility) 0x554B83D8 else 0x33FFFFFF
+        val pressedFill = if (utility) 0x8878AFFF.toInt() else 0x665D789A.toInt()
         return TextView(this).apply {
             this.text = text
             textSize = if (utility) 17f else 19f
