@@ -124,6 +124,21 @@ object KeyboardLanguages {
     fun rowsForStyle(language: KeyboardLanguage, style: String): List<List<String>> =
         language.rows
 
+    /**
+     * Rows are drawn in physical left-to-right child order by the IME.
+     * Arabic rows 1 and 2 are stored in that physical order; row 3 is
+     * mirrored to keep the delete key aligned at the right edge.
+     */
+    fun visualKeysForDisplay(
+        language: KeyboardLanguage,
+        rowIndex: Int,
+        row: List<String>
+    ): List<String> = when {
+        !language.isArabic -> row
+        rowIndex == 2 -> row.asReversed()
+        else -> row
+    }
+
     fun find(id: String?): KeyboardLanguage =
         all.firstOrNull { it.id == id } ?: all.first()
 }
