@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
-import android.net.Uri
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.app.AlertDialog
@@ -18,6 +17,9 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.RecognizerIntent
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
+import com.google.mlkit.nl.translate.TranslatorOptions
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -116,7 +118,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
 
         val toolbarActions = KeyboardPrefs.getToolbarActions(this)
-        val visibleToolbarActions = toolbarActions.take(KeyboardPrefs.getToolbarVisibleCount(this))
+        val visibleToolbarActions = toolbarActions.take(minOf(3, KeyboardPrefs.getToolbarVisibleCount(this)))
         visibleToolbarActions.forEach { action ->
             val button = makeActionButton(toolbarIcon(action)) { runToolbarAction(action) }
             topBar.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
@@ -139,6 +141,14 @@ class LiquidGlassImeService : InputMethodService() {
         topBar.addView(makeActionButton("⚙") {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val microphoneButton = makeActionButton("🎙") { launchVoiceInput() }.apply {
+            textSize = 19f
+            contentDescription = "الإملاء الصوتي"
+        }
+        topBar.addView(microphoneButton, LinearLayout.LayoutParams(dp(44), dp(42)).apply {
+            leftMargin = dp(3)
+            rightMargin = dp(3)
+        })
         topBar.layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         toolbarView = topBar
         root.addView(topBar)
@@ -307,9 +317,10 @@ class LiquidGlassImeService : InputMethodService() {
             ).apply { topMargin = dp(4) }
         }
 
+        val fallbackSpaceLabel = if (currentLanguage.isArabic) "مسافة" else "Space"
         val spacebarContent = when (KeyboardPrefs.getSpacebarContent(this)) {
-            "brand" -> "M" // Temporary MOZERA monogram; the final custom glass mark will replace it.
-            "hidden" -> ""
+            "brand" -> "M" // Temporary MOZERA monogram; final vector mark is a separate design task.
+            "hidden" -> fallbackSpaceLabel
             else -> if (currentLanguage.isArabic) "AR" else "EN"
         }
         val spaceBtn = makeKeyButton(spacebarContent) {
@@ -458,8 +469,15 @@ class LiquidGlassImeService : InputMethodService() {
     private fun hideBrandMark() {
         val mark = spacebarMarkView ?: return
         if (KeyboardPrefs.getSpacebarContent(this) != "brand") return
-        mark.animate().alpha(0f).scaleX(0.82f).scaleY(0.82f).setDuration(260L).withEndAction {
-            if (KeyboardPrefs.getSpacebarContent(this) == "brand") mark.text = ""
+        mark.animate().alpha(0f).scaleX(0.82f).scaleY(0.82f).setDuration(220L).withEndAction {
+            if (KeyboardPrefs.getSpacebarContent(this) == "brand") {
+                mark.text = if (currentLanguage.isArabic) "مسافة" else "Space"
+                mark.textSize = 11f
+                mark.alpha = 0.78f
+                mark.scaleX = 1f
+                mark.scaleY = 1f
+                mark.clearShadowLayer()
+            }
         }.start()
     }
 
@@ -511,11 +529,10 @@ class LiquidGlassImeService : InputMethodService() {
                 val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
                 val text = if (selected.isNotBlank()) selected else
                     currentInputConnection?.getTextBeforeCursor(500, 0)?.toString().orEmpty()
-                val uri = Uri.parse("https://translate.google.com/?sl=auto&tl=en&text=" + Uri.encode(text) + "&op=translate")
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: Exception) {
-                    showToolbarMessage("تعذر فتح خدمة الترجمة")
+                if (text.isBlank()) {
+                    showToolbarMessage("اكتب النص أو حدده أولاً للترجمة")
+                } else {
+                    translateInKeyboard(text)
                 }
             }
             "stickers" -> {
@@ -533,6 +550,59 @@ class LiquidGlassImeService : InputMethodService() {
             "voice" -> launchVoiceInput()
             "settings" -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    private var activeTranslator: Translator? = null
+
+    private fun translateInKeyboard(source: String) {
+        val sourceLanguage = if (currentLanguage.isArabic) {
+            com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
+        } else {
+            com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
+        }
+        val targetLanguage = if (currentLanguage.isArabic) {
+            com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
+        } else {
+            com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
+        }
+        activeTranslator?.close()
+        val translator = Translation.getClient(
+            TranslatorOptions.Builder()
+                .setSourceLanguage(sourceLanguage)
+                .setTargetLanguage(targetLanguage)
+                .build()
+        )
+        activeTranslator = translator
+        showToolbarMessage("جاري تجهيز الترجمة داخل MOZERA…")
+        translator.downloadModelIfNeeded()
+            .addOnSuccessListener {
+                translator.translate(source)
+                    .addOnSuccessListener { translated ->
+                        if (activeTranslator !== translator) return@addOnSuccessListener
+                        val preview = android.widget.EditText(this).apply {
+                            setText(translated)
+                            setSelection(text.length)
+                            textSize = 18f
+                            setPadding(dp(14), dp(12), dp(14), dp(12))
+                            minLines = 2
+                            maxLines = 6
+                        }
+                        AlertDialog.Builder(this)
+                            .setTitle("الترجمة • MOZERA")
+                            .setView(preview)
+                            .setPositiveButton("إدراج الترجمة") { _, _ ->
+                                currentInputConnection?.commitText(preview.text.toString(), 1)
+                            }
+                            .setNegativeButton("إغلاق", null)
+                            .show()
+                    }
+                    .addOnFailureListener {
+                        showToolbarMessage("تعذرت الترجمة. تحقق من اتصال الإنترنت وحاول مجددًا.")
+                    }
+            }
+            .addOnFailureListener {
+                showToolbarMessage("تعذر تنزيل نموذج الترجمة. تحقق من اتصال الإنترنت.")
+            }
     }
 
     private fun showClipboardDialog() {
@@ -791,6 +861,8 @@ class LiquidGlassImeService : InputMethodService() {
         isDeleting = false
         voiceInputConnection = null
         handler.removeCallbacks(deleteRunnable)
+        activeTranslator?.close()
+        activeTranslator = null
         try {
             unregisterReceiver(voiceResultReceiver)
         } catch (_: Exception) {
