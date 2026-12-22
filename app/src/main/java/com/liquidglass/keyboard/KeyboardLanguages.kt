@@ -14,14 +14,14 @@ data class KeyboardLanguage(
 )
 
 object KeyboardLanguages {
-    // MOZERA's single clean Arabic layout. Entries are stored in visual
-    // right-to-left order; the service mirrors them into a physical LTR row.
-    // Gboard-style Arabic phone layout, not desktop Arabic-101/PC.
-    // Stored in Arabic reading order; the IME mirrors it for physical display.
+    // MOZERA's agreed Arabic phone layout. Entries are stored in the
+    // physical left-to-right child order because the IME row is LTR.
+    // Rows are stored in the exact physical left-to-right order used by
+    // the IME container. Do not reverse them again during rendering.
     private val arabicRows = listOf(
-        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
-        listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"),
-        listOf("د", "ظ", "ز", "و", "ة", "ى", "ر", "ؤ", "ء", "ذ")
+        listOf("ج", "ح", "خ", "ه", "ع", "غ", "ف", "ق", "ث", "ص", "ض"),
+        listOf("ط", "ك", "م", "ن", "ت", "ا", "ل", "ب", "ي", "س", "ش"),
+        listOf("ذ", "ء", "ؤ", "ر", "ى", "ة", "و", "ز", "ظ", "د")
     )
     private val qwerty = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
@@ -126,8 +126,7 @@ object KeyboardLanguages {
 
     /**
      * Rows are drawn in physical left-to-right child order by the IME.
-     * Arabic rows 1 and 2 are stored in that physical order; row 3 is
-     * mirrored to keep the delete key aligned at the right edge.
+     * Arabic row data is already stored in that order and must not be mirrored.
      */
     fun visualKeysForDisplay(
         language: KeyboardLanguage,
