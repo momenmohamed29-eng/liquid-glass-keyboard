@@ -368,7 +368,7 @@ class LiquidGlassImeService : InputMethodService() {
                 }, weightedKey(1.35f))
             }
 
-            val visualKeys = if (currentLanguage.isArabic) row.asReversed() else row
+            val visualKeys = KeyboardLanguages.visualKeysForDisplay(currentLanguage, rowIndex, row)
             visualKeys.forEach { key ->
                 val label = if (!currentLanguage.isArabic && !isSymbolsLayout && (isShiftActive || isCapsLock)) {
                     key.uppercase()
