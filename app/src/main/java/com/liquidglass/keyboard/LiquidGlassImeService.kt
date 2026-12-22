@@ -28,6 +28,9 @@ import android.speech.RecognitionListener
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import android.widget.EditText
+import java.util.Locale
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -128,6 +131,10 @@ class LiquidGlassImeService : InputMethodService() {
     private var isClipboardPanelVisible = false
     private var translationResult: String? = null
     private var translationSourceText: String = ""
+    private var translationDraft: String = ""
+    private var translationSourceLanguage: String = "auto"
+    private var translationTargetLanguage: String = "en"
+    private var translationInputField: EditText? = null
     private var translationInputConnection: InputConnection? = null
     private var translationSourceWasSelection = false
     private var translationReplaceLength = 0
@@ -865,23 +872,73 @@ class LiquidGlassImeService : InputMethodService() {
             setInputView(onCreateInputView())
         }, LinearLayout.LayoutParams(dp(40), dp(38)))
         panel.addView(header)
-        panel.addView(TextView(this).apply {
-            text = if (translationSourceText.isBlank()) {
-                "اكتب النص في المحادثة أو حدده، ثم افتح الترجمة."
-            } else translationSourceText
+        val languageRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun languageButton(label: String, onClick: () -> Unit): TextView = makeActionButton(label, onClick).apply {
+            textSize = 12f
+            maxLines = 2
+        }
+        languageRow.addView(languageButton(translationLanguageLabel(translationSourceLanguage)) {
+            showTranslationLanguagePicker(true)
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        languageRow.addView(languageButton("⇄") {
+            val oldSource = translationSourceLanguage
+            translationSourceLanguage = if (translationTargetLanguage == "auto") "en" else translationTargetLanguage
+            translationTargetLanguage = if (oldSource == "auto") "en" else oldSource
+            translationResult = null
+            setInputView(onCreateInputView())
+        }, LinearLayout.LayoutParams(dp(48), dp(42)))
+        languageRow.addView(languageButton(translationLanguageLabel(translationTargetLanguage)) {
+            showTranslationLanguagePicker(false)
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        panel.addView(languageRow)
+
+        val editor = EditText(this).apply {
+            setText(translationDraft)
             setTextColor(Color.WHITE)
-            textSize = 14f
+            setHintTextColor(0xFFB8BBC1.toInt())
+            hint = "اكتب النص المراد ترجمته…"
+            textSize = 15f
+            minLines = 2
+            maxLines = 4
+            gravity = Gravity.TOP or Gravity.START
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            setPadding(dp(10), dp(9), dp(10), dp(9))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             background = glassKeyDrawable(false, false)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        panel.addView(makeActionButton("ترجمة النص") {
-            if (translationSourceText.isBlank()) {
-                showToolbarMessage("اكتب النص أو حدده أولاً للترجمة.")
-            } else {
-                translateInKeyboard(translationSourceText)
-            }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
+            showSoftInputOnFocus = false
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnFocusChangeListener { _, hasFocus -> if (hasFocus) translationInputField = this }
+            setSelection(text?.length ?: 0)
+        }
+        translationInputField = editor
+        panel.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(82)).apply {
+            topMargin = dp(7)
+        })
+        val inputActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        inputActions.addView(makeActionButton("لصق من الحافظة") {
+            val clip = clipboardManager.primaryClip?.getItemAt(0)?.coerceToText(this@LiquidGlassImeService)?.toString().orEmpty()
+            if (clip.isNotBlank()) {
+                translationDraft = clip
+                translationInputField?.setText(clip)
+                translationInputField?.setSelection(clip.length)
+                translationResult = null
+            } else showToolbarMessage("الحافظة لا تحتوي على نص.")
+        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        inputActions.addView(makeActionButton("مسح") {
+            translationDraft = ""
+            translationInputField?.setText("")
+            translationResult = null
+        }, LinearLayout.LayoutParams(dp(70), dp(40)))
+        panel.addView(inputActions)
+        panel.addView(makeActionButton("ترجمة وإدراج ✓") {
+            val source = translationInputField?.text?.toString().orEmpty().trim()
+            translationDraft = source
+            if (source.isBlank()) showToolbarMessage("اكتب النص أو الصقه أولاً.")
+            else translateInKeyboard(source)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
             topMargin = dp(6)
         })
         translationResult?.takeIf { it.isNotBlank() }?.let { translated ->
@@ -916,21 +973,8 @@ class LiquidGlassImeService : InputMethodService() {
                 showToolbarMessage("التحديد تغيّر. لن أستبدل نصًا غير مقصود.")
                 return
             }
-            connection.commitText(translated, 1)
-        } else {
-            val replaceLength = translationReplaceLength
-            if (replaceLength <= 0) {
-                showToolbarMessage("لا يوجد نص أصلي لاستبداله.")
-                return
-            }
-            val currentTail = connection.getTextBeforeCursor(replaceLength, 0)?.toString().orEmpty()
-            if (currentTail != translationSourceText) {
-                showToolbarMessage("النص تغيّر منذ فتح الترجمة. افتحها مرة أخرى لتجنب استبدال نص خاطئ.")
-                return
-            }
-            connection.deleteSurroundingText(replaceLength, 0)
-            connection.commitText(translated, 1)
         }
+        connection.commitText(translated, 1)
         translationResult = null
         translationSourceText = ""
         translationInputConnection = null
@@ -955,9 +999,11 @@ class LiquidGlassImeService : InputMethodService() {
                 val selected = connection.getSelectedText(0)?.toString().orEmpty()
                 translationInputConnection = connection
                 translationSourceWasSelection = selected.isNotBlank()
-                translationSourceText = if (translationSourceWasSelection) selected else
-                    connection.getTextBeforeCursor(500, 0)?.toString().orEmpty()
-                translationReplaceLength = if (translationSourceWasSelection) 0 else translationSourceText.length
+                translationSourceText = if (translationSourceWasSelection) selected else ""
+                translationDraft = translationSourceText
+                translationSourceLanguage = "auto"
+                translationTargetLanguage = if (currentLanguage.isArabic) "en" else "ar"
+                translationReplaceLength = 0
                 translationResult = null
                 isQuickSettingsVisible = false
                 isTranslationPanelVisible = true
