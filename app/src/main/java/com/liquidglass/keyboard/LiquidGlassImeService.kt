@@ -562,7 +562,7 @@ class LiquidGlassImeService : InputMethodService() {
 
         // The bundled 50k-word dictionary is indexed in the background. Never
         // perform asset I/O or a full index build while the user is typing.
-        val prefix = Regex("[\\\\p{L}]+$").find(before.trimEnd())?.value.orEmpty()
+        val prefix = Regex("""[\p{L}]+$""").find(before.trimEnd())?.value.orEmpty()
         if (prefix.length >= 2 && before.lastOrNull()?.isWhitespace() != true) {
             KeyboardDictionary.completionsAsync(this, prefix, isArabic) { candidates ->
                 if (requestId != suggestionRequestId) return@completionsAsync
@@ -951,7 +951,7 @@ class LiquidGlassImeService : InputMethodService() {
         val selectedText = connection?.getSelectedText(0)?.toString().orEmpty().trim()
         val selected = if (selectedText.isNotBlank()) selectedText else {
             val before = connection?.getTextBeforeCursor(500, 0)?.toString().orEmpty().trim()
-            val lastBoundary = Regex("[\\\\n.!؟?]").findAll(before).lastOrNull()?.range?.last
+            val lastBoundary = Regex("""[\n.!؟?]""").findAll(before).lastOrNull()?.range?.last
             if (lastBoundary == null) before else before.substring(lastBoundary + 1).trim().ifBlank { before }
         }
         if (selected.isBlank()) {
