@@ -45,7 +45,7 @@ internal object PersonalLexiconStore {
         if (prefix.isBlank()) return emptyList()
         return synchronized(lock) {
             load(context).values.asSequence()
-                .filter(PersonalLexiconPolicy::shouldSuggest)
+                .filter { PersonalLexiconPolicy.shouldSuggest(it) }
                 .filter { PersonalLexiconPolicy.matchesPrefix(it, prefix) }
                 .sortedWith(compareByDescending<PersonalEntry> { it.count }.thenBy { it.value.length })
                 .take(limit.coerceIn(1, 5))
