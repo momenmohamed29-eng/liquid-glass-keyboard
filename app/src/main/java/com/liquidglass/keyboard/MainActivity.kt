@@ -32,6 +32,7 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 
 /** MOZERA settings hub: grouped controls with a consistent dark/glass design system. */
 class MainActivity : AppCompatActivity() {
+    private var previewButton: Button? = null
     private var livePreviewPanel: LinearLayout? = null
     private var livePreviewRows: LinearLayout? = null
     private var livePreviewText: TextView? = null
@@ -288,7 +289,7 @@ class MainActivity : AppCompatActivity() {
         screen.addView(scroll, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
-        val previewButton = Button(this).apply {
+        previewButton = Button(this).apply {
             text = "⌨  معاينة"
             isAllCaps = false
             textSize = 13f
@@ -299,8 +300,9 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { toggleLiveKeyboardPreview(screen, this) }
         }
         screen.addView(previewButton, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, dp(52), Gravity.BOTTOM or Gravity.END
+            FrameLayout.LayoutParams.WRAP_CONTENT, dp(52), Gravity.BOTTOM or Gravity.START
         ).apply { setMargins(dp(16), dp(8), dp(16), dp(18)) })
+        applyPreviewButtonPlacement()
         setContentView(screen)
         if (intent.getBooleanExtra("request_audio_permission", false)) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -956,6 +958,15 @@ class MainActivity : AppCompatActivity() {
         parent.addView(seek, fullWidth().apply { bottomMargin = dp(8) })
     }
 
+    private fun applyPreviewButtonPlacement() {
+        val button = previewButton ?: return
+        val isArabic = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this)).isArabic
+        button.layoutDirection = if (isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        val params = button.layoutParams as? FrameLayout.LayoutParams ?: return
+        params.gravity = Gravity.BOTTOM or Gravity.START
+        button.layoutParams = params
+    }
+
     private fun showLanguageDialog(status: TextView) {
         val languages = KeyboardLanguages.all
         val labels = languages.map { it.name }.toTypedArray()
@@ -964,6 +975,7 @@ class MainActivity : AppCompatActivity() {
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 KeyboardPrefs.setLanguageId(this, languages[which].id)
                 status.text = "لغة الكتابة الحالية: ${languages[which].name}"
+                applyPreviewButtonPlacement()
                 notifyKeyboardSettingsChanged()
                 dialog.dismiss()
             }.setNegativeButton("إغلاق", null).show()
