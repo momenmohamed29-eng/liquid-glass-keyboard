@@ -7,7 +7,7 @@ package com.liquidglass.keyboard
 internal object AutocorrectEngine {
     fun correction(word: String, candidates: List<String>, isArabic: Boolean): String? {
         if (word.length < 3 || word.any { it.isDigit() } ||
-            word.any { it in "@._%+-/" } || word.any { it.isWhitespace() }
+            word.any { it in "@._%+'-/" } || word.any { it.isWhitespace() }
         ) return null
         if (!isArabic && word.firstOrNull()?.isUpperCase() == true) return null
 
@@ -17,7 +17,7 @@ internal object AutocorrectEngine {
         val ranked = candidates.asSequence()
             .filter { candidate ->
                 candidate.isNotBlank() &&
-                    candidate.none { it.isDigit() || it in "@._%+-/" || it.isWhitespace() }
+                    candidate.none { it.isDigit() || it in "@._%+'-/" || it.isWhitespace() }
             }
             .distinctBy(KeyboardTextNormalizer::normalize)
             .map { candidate ->
