@@ -437,9 +437,21 @@ class LiquidGlassImeService : InputMethodService() {
             setInputView(onCreateInputView())
         }.apply { contentDescription = "الإيموجي"; textSize = 20f }
         bottomRow.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        val symbolsButton = makeActionButton(if (isSymbolsLayout) "ABC" else "?١٢٣") {
-            if (isSymbolsLayout) { isSymbolsLayout = false; isSymbolsSecondPage = false }
-            else { isSymbolsLayout = true; isSymbolsSecondPage = false }
+        val symbolsLabel = when {
+            !isSymbolsLayout -> "?١٢٣"
+            isSymbolsSecondPage -> "ABC"
+            else -> "=\\<"
+        }
+        val symbolsButton = makeActionButton(symbolsLabel) {
+            if (!isSymbolsLayout) {
+                isSymbolsLayout = true
+                isSymbolsSecondPage = false
+            } else if (!isSymbolsSecondPage) {
+                isSymbolsSecondPage = true
+            } else {
+                isSymbolsLayout = false
+                isSymbolsSecondPage = false
+            }
             setInputView(onCreateInputView())
         }.apply { contentDescription = "الأرقام والرموز"; textSize = 12f }
         symbolsButton.setOnLongClickListener {
