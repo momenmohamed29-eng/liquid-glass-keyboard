@@ -421,6 +421,16 @@ class LiquidGlassImeService : InputMethodService() {
             if (action != 0 && action != EditorInfo.IME_ACTION_NONE) {
                 ic.performEditorAction(action)
             } else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        }.apply {
+            textSize = 21f
+            setTextColor(0xFFFFF2F3.toInt())
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xFFB93F4A.toInt(), 0xFF762832.toInt())).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0xFFFFB4BB.toInt())
+            }
+            elevation = dp(4).toFloat()
+            contentDescription = "إدخال أو إرسال"
         }
         val emojiBtn = makeActionButton("☺") {
             isEmojiPanelVisible = !isEmojiPanelVisible
