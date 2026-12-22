@@ -1454,6 +1454,11 @@ class LiquidGlassImeService : InputMethodService() {
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        header.addView(makeClipboardActionButton("⌕") {
+            showClipboardSearchDialog()
+        }.apply {
+            contentDescription = "البحث في الحافظة"
+        }, LinearLayout.LayoutParams(dp(38), dp(36)).apply { rightMargin = dp(4) })
         header.addView(makeClipboardActionButton("＋") { saveSelectedSnippet() }.apply {
             contentDescription = "حفظ النص المحدد"
         }, LinearLayout.LayoutParams(dp(38), dp(36)).apply { rightMargin = dp(4) })
@@ -1660,6 +1665,85 @@ class LiquidGlassImeService : InputMethodService() {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(190)
             )
         }
+    }
+
+    private fun showClipboardSearchDialog() {
+        val history = ClipboardHistoryCodec.decode(
+            getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+                .getString("text_history_v2", "").orEmpty()
+        )
+        val saved = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+            .getStringSet("items", emptySet()).orEmpty()
+        val savedEntries = saved.map { ClipboardSearchEntry(it, true) }
+        val historyEntries = history.filterNot { it in saved }.map { ClipboardSearchEntry(it, false) }
+        val entries = savedEntries + historyEntries
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(8))
+        }
+        val query = EditText(this).apply {
+            hint = "ابحث في النصوص المحفوظة والنسخ الحديثة"
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val results = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(query, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
+        ))
+        content.addView(ScrollView(this).apply {
+            isFillViewport = false
+            addView(results)
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(260)
+        ))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("البحث في الحافظة الذكية")
+            .setView(content)
+            .setNegativeButton("إغلاق", null)
+            .create()
+
+        fun renderResults(term: String) {
+            results.removeAllViews()
+            val matches = ClipboardSearch.filter(entries, term).take(40)
+            if (matches.isEmpty()) {
+                results.addView(TextView(this).apply {
+                    text = if (term.isBlank()) "لا توجد نصوص محفوظة أو نسخ حديثة." else "لا توجد نتائج مطابقة."
+                    setTextColor(0xFFBFC1C6.toInt())
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(18), dp(8), dp(18))
+                })
+                return
+            }
+            matches.forEach { entry ->
+                results.addView(makeClipboardActionButton(
+                    (if (entry.isSaved) "★ " else "↻ ") + entry.text.take(110)
+                ) {
+                    currentInputConnection?.commitText(entry.text, 1)
+                    dialog.dismiss()
+                }, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
+                ).apply { bottomMargin = dp(4) })
+            }
+        }
+
+        renderResults("")
+        query.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderResults(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        dialog.show()
+        dialog.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        )
+        query.requestFocus()
     }
 
     private fun loadClipboardThumbnail(file: File): android.graphics.Bitmap? {
