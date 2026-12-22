@@ -190,6 +190,9 @@ class MainActivity : AppCompatActivity() {
         if (intent.getBooleanExtra("open_toolbar_customizer", false)) {
             scroll.post { showToolbarCustomizer() }
         }
+        if (intent.getBooleanExtra("pick_clipboard_image", false)) {
+            scroll.post { launchClipboardImagePicker() }
+        }
     }
 
     private fun launchClipboardImagePicker() {
@@ -215,6 +218,7 @@ class MainActivity : AppCompatActivity() {
             val images = (prefs.getStringSet("images", emptySet()) ?: emptySet()).toMutableSet()
             images.add(uri.toString())
             prefs.edit().putStringSet("images", images).apply()
+            sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
             android.widget.Toast.makeText(this, "تمت إضافة الصورة إلى الحافظة الذكية", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
