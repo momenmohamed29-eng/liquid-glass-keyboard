@@ -4,7 +4,9 @@ name: Build Debug APK
 # GitHub may replace a pending run, but the running test/build is allowed to finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  # Keep every pending run and execute them FIFO instead of replacing the
+  # previous waiting run whenever another commit is pushed.
+  queue: max
 
 on:
   push:
