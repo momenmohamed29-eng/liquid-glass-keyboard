@@ -197,20 +197,7 @@ class LiquidGlassImeService : InputMethodService() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
             setPadding(dp(6), dp(6), dp(6), dp(8))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    Color.argb((48 - alpha / 5).coerceIn(24, 48), 255, 255, 255),
-                    Color.argb((30 - alpha / 6).coerceIn(14, 30), 255, 255, 255),
-                    Color.argb((22 - alpha / 7).coerceIn(10, 22), 255, 255, 255)
-                )
-            ).apply {
-                cornerRadii = floatArrayOf(
-                    dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(),
-                    dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat()
-                )
-                setStroke(dp(1), 0x66FFFFFF)
-            }
+            background = glassKeyboardSurface(alpha)
             elevation = dp(8).toFloat()
         }
 
@@ -1895,6 +1882,33 @@ class LiquidGlassImeService : InputMethodService() {
             setStroke(dp(1), if (utility) 0x77FFFFFF else 0x55FFFFFF)
         }
         return LayerDrawable(arrayOf(base, reflection, rim))
+    }
+
+    private fun glassKeyboardSurface(opacity: Int): LayerDrawable {
+        val top = Color.argb((48 - opacity / 5).coerceIn(24, 48), 255, 255, 255)
+        val middle = Color.argb((30 - opacity / 6).coerceIn(14, 30), 255, 255, 255)
+        val bottom = Color.argb((22 - opacity / 7).coerceIn(10, 22), 255, 255, 255)
+        val radii = floatArrayOf(
+            dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(),
+            dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat()
+        )
+        val base = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(top, middle, bottom)
+        ).apply {
+            cornerRadii = radii
+            setStroke(dp(1), 0x88FFFFFF.toInt())
+        }
+        val sheen = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x30FFFFFF, 0x0CFFFFFF, 0x00FFFFFF)
+        ).apply { cornerRadii = radii }
+        val rim = GradientDrawable().apply {
+            cornerRadii = radii
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), 0x24FFFFFF)
+        }
+        return LayerDrawable(arrayOf(base, sheen, rim))
     }
 
     private fun glassPanelDrawable(radiusDp: Int, accent: Boolean): LayerDrawable {
