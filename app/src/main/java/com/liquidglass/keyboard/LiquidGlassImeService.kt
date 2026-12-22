@@ -128,18 +128,6 @@ class LiquidGlassImeService : InputMethodService() {
                 rightMargin = dp(2)
             })
         }
-        val brandControl = makeActionButton("M") { showQuickActions() }.apply {
-            textSize = 19f
-            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            letterSpacing = -0.06f
-            setShadowLayer(dp(4).toFloat(), 0f, 0f, 0xAAFF263F.toInt())
-            contentDescription = "MOZERA Quick Center"
-        }
-        topBar.addView(brandControl, LinearLayout.LayoutParams(dp(44), dp(42)).apply {
-            leftMargin = dp(3)
-            rightMargin = dp(3)
-        })
         topBar.addView(makeActionButton("⚙") {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }, LinearLayout.LayoutParams(dp(42), dp(42)))
@@ -446,26 +434,6 @@ class LiquidGlassImeService : InputMethodService() {
         var index = length
         while (index > 0 && predicate(this[index - 1])) index--
         return substring(index)
-    }
-
-    private fun showQuickActions() {
-        val actions = listOf(
-            "voice", "translate", "clipboard", "text_edit",
-            "emoji", "stickers", "settings"
-        )
-        val labels = arrayOf(
-            "الإملاء الصوتي والمراجعة", "الترجمة", "الحافظة",
-            "أدوات تحرير النص", "الإيموجي", "الملصقات", "إعدادات MOZERA"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("MOZERA • مركز الأدوات")
-            .setItems(labels) { _, which ->
-                if (which == 6) {
-                    startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } else runToolbarAction(actions[which])
-            }
-            .setNegativeButton("إغلاق", null)
-            .show()
     }
 
     private fun toolbarIcon(action: String): String = when (action) {
