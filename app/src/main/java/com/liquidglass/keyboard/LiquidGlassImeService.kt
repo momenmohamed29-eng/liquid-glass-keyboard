@@ -254,10 +254,11 @@ class LiquidGlassImeService : InputMethodService() {
         toolbarView = topBar
         root.addView(topBar)
 
+        if (isQuickSettingsVisible) {
+            root.addView(createQuickSettingsPanel())
+        }
         if (isTranslationPanelVisible) {
             root.addView(createTranslationPanel())
-        } else if (isQuickSettingsVisible) {
-            root.addView(createQuickSettingsPanel())
         }
         if (isClipboardPanelVisible) {
             root.addView(createClipboardPanel())
@@ -886,7 +887,7 @@ class LiquidGlassImeService : InputMethodService() {
         languageRow.addView(languageButton("⇄") {
             val oldSource = translationSourceLanguage
             val oldTarget = translationTargetLanguage
-            translationSourceLanguage = if (oldSource == "auto") oldTarget else oldTarget
+            translationSourceLanguage = oldTarget
             translationTargetLanguage = if (oldSource == "auto") {
                 if (oldTarget == "en") "ar" else "en"
             } else oldSource
@@ -1010,7 +1011,7 @@ class LiquidGlassImeService : InputMethodService() {
                 translationTargetLanguage = if (currentLanguage.isArabic) "en" else "ar"
                 translationReplaceLength = 0
                 translationResult = null
-                isQuickSettingsVisible = false
+                isQuickSettingsVisible = true
                 isTranslationPanelVisible = true
                 setInputView(onCreateInputView())
             }
