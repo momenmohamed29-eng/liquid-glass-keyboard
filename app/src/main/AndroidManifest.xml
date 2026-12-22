@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="true"
@@ -24,7 +25,7 @@
             android:name=".IconGlass"
             android:enabled="true"
             android:exported="true"
-            android:icon="@drawable/ic_glass_wave"
+            android:icon="@mipmap/ic_launcher"
             android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -52,7 +53,7 @@
             android:name=".IconNeon"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/bg_liquid_glass_panel"
+            android:icon="@mipmap/ic_launcher"
             android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>
