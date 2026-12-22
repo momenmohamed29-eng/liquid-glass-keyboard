@@ -1,0 +1,63 @@
+package com.liquidglass.keyboard
+
+/**
+ * Conservative single-token autocorrection. It only corrects when there is one
+ * clearly better dictionary candidate and never touches identifiers or URLs.
+ */
+internal object AutocorrectEngine {
+    fun correction(word: String, candidates: List<String>, isArabic: Boolean): String? {
+        if (word.length < 4 || word.any { it.isDigit() } ||
+            word.any { it in "@._%+-/" } || word.any { it.isWhitespace() }
+        ) return null
+        if (!isArabic && word.firstOrNull()?.isUpperCase() == true) return null
+
+        val normalized = KeyboardTextNormalizer.normalize(word)
+        if (normalized.length < 4) return null
+        val maxDistance = if (normalized.length >= 8) 2 else 1
+        val ranked = candidates.asSequence()
+            .filter { candidate ->
+                candidate.isNotBlank() &&
+                    candidate.none { it.isDigit() || it in "@._%+-/" || it.isWhitespace() }
+            }
+            .distinctBy(KeyboardTextNormalizer::normalize)
+            .map { candidate ->
+                candidate to editDistance(normalized, KeyboardTextNormalizer.normalize(candidate))
+            }
+            .filter { (candidate, distance) ->
+                val target = KeyboardTextNormalizer.normalize(candidate)
+                target != normalized && kotlin.math.abs(target.length - normalized.length) <= maxDistance &&
+                    distance in 1..maxDistance
+            }
+            .sortedBy { it.second }
+            .take(2)
+            .toList()
+
+        if (ranked.isEmpty()) return null
+        if (ranked.size > 1 && ranked[0].second == ranked[1].second) return null
+        return ranked.first().first
+    }
+
+    private fun editDistance(left: String, right: String): Int {
+        if (kotlin.math.abs(left.length - right.length) > 2) return 3
+        var previous = IntArray(right.length + 1) { it }
+        var current = IntArray(right.length + 1)
+        for (i in left.indices) {
+            current[0] = i + 1
+            var rowMin = current[0]
+            for (j in right.indices) {
+                val cost = if (left[i] == right[j]) 0 else 1
+                current[j + 1] = minOf(
+                    current[j] + 1,
+                    previous[j + 1] + 1,
+                    previous[j] + cost
+                )
+                rowMin = minOf(rowMin, current[j + 1])
+            }
+            if (rowMin > 2) return 3
+            val swap = previous
+            previous = current
+            current = swap
+        }
+        return previous[right.length]
+    }
+}
