@@ -108,10 +108,13 @@ object SmartSuggestionEngine {
         words: List<KeyboardSuggestion>,
         prefix: String,
         isArabic: Boolean
-    ): List<KeyboardSuggestion> =
-        (words + emojiSuggestions(prefix, isArabic))
+    ): List<KeyboardSuggestion> {
+        val emojis = emojiSuggestions(prefix, isArabic)
+        val wordLimit = if (emojis.isEmpty()) 3 else 2
+        return (words.take(wordLimit) + emojis.take(3 - minOf(wordLimit, words.size)))
             .distinctBy { it.text }
             .take(3)
+    }
 
     private val arabicCompletions = listOf(
         "الحمد لله", "إن شاء الله", "ربنا يكرمك", "بإذن الله", "عامل إيه", "أخبارك إيه",
@@ -198,7 +201,7 @@ object SmartSuggestionEngine {
         val trimmed = textBeforeCursor.trimEnd()
         if (trimmed.isEmpty()) return emptyList()
         val isAfterSpace = textBeforeCursor.lastOrNull()?.isWhitespace() == true
-        val lastWord = Regex("[\\p{L}\\p{N}._%+\'@-]+$").find(trimmed)?.value ?: return emptyList()
+        val lastWord = Regex("[\\p{L}\\p{N}._%+'@-]+$").find(trimmed)?.value ?: return emptyList()
         val normalizedLastWord = KeyboardTextNormalizer.normalize(lastWord)
         if (normalizedLastWord.isEmpty()) return emptyList()
 
