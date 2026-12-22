@@ -403,9 +403,11 @@ class LiquidGlassImeService : InputMethodService() {
             setInputView(onCreateInputView())
         }
         bottomRow.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        bottomRow.addView(makeActionButton("‹") { switchPrimaryLanguage() }.apply {
-            contentDescription = "تغيير اللغة — الاتجاه الأيسر"
-        }, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
+        val languageButton = makeActionButton("文") {
+            if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") showLanguagePicker()
+            else switchPrimaryLanguage()
+        }.apply { contentDescription = "تبديل اللغة" }
+        bottomRow.addView(languageButton, LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.MATCH_PARENT))
         bottomRow.addView(emojiBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.8f))
         bottomRow.addView(spacer(dp(3)))
         bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.5f))
@@ -957,6 +959,16 @@ class LiquidGlassImeService : InputMethodService() {
             "ق" -> listOf("ڨ")
             "ن" -> listOf("ں")
             "ح" -> listOf("خ")
+            "خ" -> listOf("ح")
+            "ض" -> listOf("ص")
+            "غ" -> listOf("ع")
+            "ظ" -> listOf("ط")
+            "ذ" -> listOf("د", "ث")
+            "د" -> listOf("ذ")
+            "ش" -> listOf("س")
+            "ك" -> listOf("ک", "گ")
+            "ل" -> listOf("لا")
+            "ھ" -> listOf("ه", "ة")
             "ث" -> listOf("ذ")
             "ز" -> listOf("ژ")
             "a" -> listOf("á", "à", "â", "ä", "ã", "å", "æ")
@@ -993,7 +1005,9 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val location = IntArray(2)
         anchor.getLocationOnScreen(location)
-        popup.showAtLocation(anchor, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0,
+        val popupX = (location[0] + anchor.width / 2 - popup.width / 2)
+            .coerceIn(dp(4), (resources.displayMetrics.widthPixels - popup.width - dp(4)).coerceAtLeast(dp(4)))
+        popup.showAtLocation(anchor, Gravity.TOP or Gravity.LEFT, popupX,
             (location[1] - dp(58)).coerceAtLeast(dp(8)))
         return true
     }
