@@ -1097,15 +1097,15 @@ class LiquidGlassImeService : InputMethodService() {
         if (translationSourceLanguage != "auto") return translationSourceLanguage
         val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()
         return when {
-            source.any { it in '\\u0600'..'\\u06FF' } -> {
+            source.any { it in '\u0600'..'\u06FF' } -> {
                 currentLanguage.localeTag.substringBefore('-')
                     .takeIf { it in setOf("ar", "fa", "ur") && it in supported } ?: "ar"
             }
-            source.any { it in '\\u0400'..'\\u04FF' } -> {
+            source.any { it in '\u0400'..'\u04FF' } -> {
                 currentLanguage.localeTag.substringBefore('-')
                     .takeIf { it in setOf("ru", "uk") && it in supported } ?: "ru"
             }
-            source.any { it in '\\u0900'..'\\u097F' } -> "hi"
+            source.any { it in '\u0900'..'\u097F' } -> "hi"
             else -> currentLanguage.localeTag.substringBefore('-')
                 .takeIf { it in supported } ?: "en"
         }
