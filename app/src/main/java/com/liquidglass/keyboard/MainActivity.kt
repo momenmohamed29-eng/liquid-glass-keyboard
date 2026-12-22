@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -21,7 +22,7 @@ import androidx.appcompat.app.AppCompatActivity
 
 /** MOZERA settings hub: grouped controls with a consistent dark/glass design system. */
 class MainActivity : AppCompatActivity() {
-    companion object { private const val REQUEST_AUDIO_PERMISSION = 741 }
+    companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742 }
     private val ink = Color.rgb(7, 10, 16)
     private val textPrimary = Color.rgb(245, 248, 255)
     private val textSecondary = Color.rgb(183, 185, 190)
@@ -147,6 +148,14 @@ class MainActivity : AppCompatActivity() {
         tools.addView(settingSwitch("إظهار اقتراحات الكلمات والعبارات", KeyboardPrefs.isShowSuggestionsEnabled(this)) {
             KeyboardPrefs.setShowSuggestionsEnabled(this, it)
         })
+        tools.addView(settingSwitch("تفعيل الحافظة الذكية واستقبال الصور", KeyboardPrefs.isSmartClipboardEnabled(this)) { enabled ->
+            KeyboardPrefs.setSmartClipboardEnabled(this, enabled)
+            if (enabled && getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+                    .getStringSet("images", emptySet()).isNullOrEmpty()) {
+                launchClipboardImagePicker()
+            }
+        })
+        tools.addView(infoRow("الصور في الحافظة", "اختر صورة من ملفات الجهاز مرة واحدة، وستظهر داخل لوحة الحافظة. لا نطلب صلاحية عامة للصور؛ الاختيار يتم من نافذة أندرويد الرسمية."))
         root.addView(tools)
 
         val smart = section("الصوت والترجمة", "تجربة مدمجة داخل MOZERA")
@@ -180,6 +189,33 @@ class MainActivity : AppCompatActivity() {
         }
         if (intent.getBooleanExtra("open_toolbar_customizer", false)) {
             scroll.post { showToolbarCustomizer() }
+        }
+    }
+
+    private fun launchClipboardImagePicker() {
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(picker, REQUEST_CLIPBOARD_IMAGE)
+    }
+
+    @Deprecated("Uses the system document picker for Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CLIPBOARD_IMAGE && resultCode == RESULT_OK) {
+            val uri: Uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                // Some document providers grant a temporary read-only URI.
+            }
+            val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+            val images = (prefs.getStringSet("images", emptySet()) ?: emptySet()).toMutableSet()
+            images.add(uri.toString())
+            prefs.edit().putStringSet("images", images).apply()
+            android.widget.Toast.makeText(this, "تمت إضافة الصورة إلى الحافظة الذكية", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
