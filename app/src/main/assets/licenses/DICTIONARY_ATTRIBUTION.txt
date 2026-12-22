@@ -1,0 +1,18 @@
+MOZERA dictionary data attribution
+
+Arabic and English word-frequency lists:
+- Source: FrequencyWords by Hermit Dave
+- Corpus: OpenSubtitles 2018
+- Upstream repository: https://github.com/hermitdave/FrequencyWords
+- Arabic list: content/2018/ar/ar_50k.txt
+- English list: content/2018/en/en_50k.txt
+- Content license: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+- License text: https://creativecommons.org/licenses/by-sa/4.0/
+
+The preferred compressed download mirror is wasi-master/wmkeyboard-data:
+https://github.com/wasi-master/wmkeyboard-data
+The mirror's data README identifies the original upstream sources and their respective licenses.
+
+MOZERA filters and repackages the word-frequency entries for keyboard completion.
+This derivative word-list data remains subject to CC BY-SA 4.0. The application
+source code and this dictionary dataset have separate licensing terms.
