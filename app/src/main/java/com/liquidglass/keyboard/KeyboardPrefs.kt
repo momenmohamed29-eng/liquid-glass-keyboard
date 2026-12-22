@@ -115,12 +115,12 @@ object KeyboardPrefs {
         prefs(context).edit().putInt(KEY_TOOLBAR_VISIBLE_COUNT, count.coerceIn(2, 7)).apply()
     }
 
-    fun getKeyboardStyle(context: Context): String =
-        prefs(context).getString(KEY_KEYBOARD_STYLE, "google") ?: "google"
+    // Keep a single supported layout until additional profiles are fully
+    // implemented and verified; old experimental values are ignored.
+    fun getKeyboardStyle(context: Context): String = "google"
 
     fun setKeyboardStyle(context: Context, style: String) {
-        val safeStyle = if (style in setOf("google", "ios", "samsung")) style else "google"
-        prefs(context).edit().putString(KEY_KEYBOARD_STYLE, safeStyle).apply()
+        prefs(context).edit().putString(KEY_KEYBOARD_STYLE, "google").apply()
     }
 
     fun setArabicDigits(context: Context, enabled: Boolean) {
