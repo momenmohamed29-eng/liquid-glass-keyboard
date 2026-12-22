@@ -2037,9 +2037,33 @@ class LiquidGlassImeService : InputMethodService() {
     ) {
         private var selectedIndex = -1
         private var finished = false
+        private var selectionPostPending = false
+        private var pendingRawX = 0f
+        private var pendingRawY = 0f
 
         fun selectAt(rawX: Float, rawY: Float) {
             if (finished || !popup.isShowing) return
+
+            // The long-press callback can run before PopupWindow content has
+            // completed its first layout. Defer hit-testing until option bounds
+            // are measurable, preserving the latest finger position.
+            if (scrollView.width <= 0 || options.any { it.width <= 0 || it.height <= 0 }) {
+                pendingRawX = rawX
+                pendingRawY = rawY
+                if (!selectionPostPending) {
+                    selectionPostPending = true
+                    scrollView.post {
+                        selectionPostPending = false
+                        if (!finished && popup.isShowing &&
+                            scrollView.width > 0 && options.all { it.width > 0 && it.height > 0 }
+                        ) {
+                            selectAt(pendingRawX, pendingRawY)
+                        }
+                    }
+                }
+                return
+            }
+
             val location = IntArray(2)
             scrollView.getLocationOnScreen(location)
             val viewportX = rawX - location[0]
