@@ -62,6 +62,14 @@ internal object PersonalLexiconStore {
         }
     }
 
+    fun clearPersonalData(context: Context) {
+        synchronized(lock) {
+            val retained = load(context).filterValues { it.kind == PersonalEntryKind.WORD }.toMutableMap()
+            cached = retained
+            persist(context, retained)
+        }
+    }
+
     private fun load(context: Context): MutableMap<String, PersonalEntry> {
         cached?.let { return it }
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
