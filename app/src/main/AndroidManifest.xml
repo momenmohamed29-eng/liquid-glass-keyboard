@@ -39,7 +39,7 @@
             android:name=".IconGlass"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@drawable/ic_mozera_foreground"
             android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -53,7 +53,7 @@
             android:name=".IconDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@drawable/ic_mozera_icon_dark"
             android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -67,7 +67,7 @@
             android:name=".IconNeon"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@drawable/ic_mozera_icon_neon"
             android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>

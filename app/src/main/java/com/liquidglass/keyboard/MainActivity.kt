@@ -210,6 +210,20 @@ class MainActivity : AppCompatActivity() {
         val identity = section("حول MOZERA", "هوية التطبيق وإصدار البناء")
         identity.addView(infoRow("الإصدار", "MOZERA 2.1 • Android Keyboard"))
         identity.addView(infoRow("التصميم", "واجهة داكنة هادئة، تباين واضح، وحركة أقل أثناء الكتابة."))
+        identity.addView(actionButton("اختيار أيقونة التطبيق", "◈") {
+            val styles = AppIconManager.IconStyle.entries
+            val labels = arrayOf("Liquid Glass", "Dark", "Neon")
+            val selected = AppIconManager.currentIcon(this).ordinal
+            AlertDialog.Builder(this).setTitle("أيقونة MOZERA")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    AppIconManager.applyIcon(this, styles[which])
+                    android.widget.Toast.makeText(
+                        this, "تم اختيار الأيقونة. قد يحتاج اللانشر لحظات لتحديثها.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    dialog.dismiss()
+                }.setNegativeButton("إغلاق", null).show()
+        })
         root.addView(identity)
 
         scroll.addView(root)
