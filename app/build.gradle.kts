@@ -92,13 +92,13 @@ val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
                 var lastFailure: Exception? = null
                 for (sourceUrl in sourceUrls) {
                     if (downloaded) break
-                    for (attempt in 1..2) {
+                    for (attempt in 1..1) {
                         try {
                             temporaryFile.delete()
                             var wordCount = 0
                             URL(sourceUrl).openConnection().apply {
-                                connectTimeout = 20_000
-                                readTimeout = 90_000
+                                connectTimeout = 10_000
+                                readTimeout = 25_000
                             }.getInputStream().use { raw ->
                                 val decoded = if (sourceUrl.endsWith(".gz")) GZIPInputStream(raw) else raw
                                 decoded.bufferedReader(Charsets.UTF_8).useLines { lines ->
@@ -125,7 +125,7 @@ val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
                         } catch (failure: Exception) {
                             lastFailure = failure
                             temporaryFile.delete()
-                            if (attempt < 2) Thread.sleep(attempt * 3_000L)
+                            if (attempt < 1) Thread.sleep(attempt * 2_000L)
                         }
                     }
                 }
