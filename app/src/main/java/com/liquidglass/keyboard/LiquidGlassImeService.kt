@@ -61,7 +61,9 @@ class LiquidGlassImeService : InputMethodService() {
     override fun onCreateInputView(): View {
         val prefs = getSharedPreferences("liquid_glass_prefs", MODE_PRIVATE)
         val alpha = (prefs.getFloat("glass_alpha", 0.72f).coerceIn(0.25f, 1.0f) * 255).toInt()
-        val heightDp = prefs.getInt("keyboard_height_dp", 285).coerceIn(220, 380)
+        // The setting controls each letter-row height; the complete keyboard
+        // then grows naturally around the toolbar and bottom action row.
+        val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -116,7 +118,7 @@ class LiquidGlassImeService : InputMethodService() {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(heightDp - 95)
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
 
@@ -132,8 +134,7 @@ class LiquidGlassImeService : InputMethodService() {
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    0,
-                    1f
+                    dp(keyHeightDp)
                 ).apply {
                     topMargin = dp(3)
                     bottomMargin = dp(3)
@@ -188,6 +189,8 @@ class LiquidGlassImeService : InputMethodService() {
                         false
                     }
                 }
+                // Keep deletion comfortably separated from the last letter.
+                rowLayout.addView(spacer(dp(5)))
                 rowLayout.addView(delBtn, keyParams(1.35f))
             }
 
@@ -282,6 +285,7 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun vibrateKey() {
+        if (!KeyboardPrefs.isHapticEnabled(this)) return
         try {
             @Suppress("DEPRECATION")
             val vibrator = getSystemService(VIBRATOR_SERVICE) as? Vibrator ?: return
