@@ -1066,6 +1066,7 @@ class LiquidGlassImeService : InputMethodService() {
                         text = "إعادة المحاولة"
                         visibility = View.VISIBLE
                         isClickable = true
+                        setTextColor(0xFFFF6B73.toInt())
                     }
                     if (!translationErrorNotified) {
                         translationErrorNotified = true
