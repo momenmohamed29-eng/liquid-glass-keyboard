@@ -378,6 +378,7 @@ class MainActivity : AppCompatActivity() {
             screen.removeView(it)
             livePreviewPanel = null
             livePreviewRows = null
+            livePreviewText = null
             return
         }
         val panel = LinearLayout(this).apply {
