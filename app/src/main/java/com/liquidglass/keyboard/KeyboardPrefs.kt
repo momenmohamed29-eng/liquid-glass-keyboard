@@ -20,6 +20,8 @@ object KeyboardPrefs {
     private const val KEY_SPACEBAR_CONTENT = "spacebar_content"
     private const val KEY_REDUCED_MOTION = "reduced_motion"
     private const val KEY_SHOW_SUGGESTIONS = "show_suggestions"
+    private const val KEY_PERSONAL_LEARNING = "personal_learning_enabled"
+    private const val KEY_PERSONAL_DATA_LEARNING = "personal_data_learning_enabled"
     private const val KEY_SMART_CLIPBOARD = "smart_clipboard_enabled"
     private const val KEY_TRANSLATION_ENABLED = "translation_enabled"
     private const val KEY_TRANSLATION_TARGET = "translation_target"
@@ -146,6 +148,23 @@ object KeyboardPrefs {
 
     fun setShowSuggestionsEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_SHOW_SUGGESTIONS, enabled).apply()
+    }
+
+    /** Learns ordinary words after repeated use; all learning stays on-device. */
+    fun isPersonalLearningEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PERSONAL_LEARNING, true)
+
+    fun setPersonalLearningEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PERSONAL_LEARNING, enabled).apply()
+    }
+
+    /** Email addresses and phone numbers require a separate explicit opt-in. */
+    fun isPersonalDataLearningEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PERSONAL_DATA_LEARNING, false)
+
+    fun setPersonalDataLearningEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PERSONAL_DATA_LEARNING, enabled).apply()
+        if (!enabled) PersonalLexiconStore.clear(context)
     }
 
     fun isSmartClipboardEnabled(context: Context): Boolean =
