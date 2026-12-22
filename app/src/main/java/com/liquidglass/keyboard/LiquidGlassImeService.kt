@@ -496,11 +496,11 @@ class LiquidGlassImeService : InputMethodService() {
             } else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }.apply {
             textSize = 21f
-            setTextColor(0xFFFFF2F3.toInt())
+            setTextColor(getColor(R.color.mozera_text_primary))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xFFB93F4A.toInt(), 0xFF762832.toInt())).apply {
+                intArrayOf(getColor(R.color.mozera_wine), getColor(R.color.mozera_wine_deep))).apply {
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), 0xFFFFB4BB.toInt())
+                setStroke(dp(1), getColor(R.color.mozera_accent_soft))
             }
             elevation = dp(4).toFloat()
             contentDescription = "إدخال أو إرسال"
@@ -954,7 +954,7 @@ class LiquidGlassImeService : InputMethodService() {
             textSize = 9f
             maxLines = 1
             visibility = View.GONE
-            setTextColor(0xFFFF6B73.toInt())
+            setTextColor(getColor(R.color.mozera_accent_soft))
             gravity = Gravity.CENTER_VERTICAL
         }
         translationStatusLabel = statusLabel
@@ -1061,14 +1061,14 @@ class LiquidGlassImeService : InputMethodService() {
                 if (isTranslationPanelVisible) {
                     translationStatusView?.apply {
                         text = "●"
-                        setTextColor(0xFFFF5B63.toInt())
+                        setTextColor(getColor(R.color.mozera_accent))
                         contentDescription = "تعذر تنفيذ الترجمة"
                     }
                     translationStatusLabel?.apply {
                         text = "إعادة المحاولة"
                         visibility = View.VISIBLE
                         isClickable = true
-                        setTextColor(0xFFFF6B73.toInt())
+                        setTextColor(getColor(R.color.mozera_accent_soft))
                     }
                     if (!translationErrorNotified) {
                         translationErrorNotified = true
@@ -1443,7 +1443,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         fun sectionLabel(label: String) = TextView(this).apply {
             text = label
-            setTextColor(0xFFFFB5BD.toInt())
+            setTextColor(getColor(R.color.mozera_accent_soft))
             textSize = 11f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(dp(3), dp(7), dp(3), dp(3))
@@ -2448,6 +2448,11 @@ class LiquidGlassImeService : InputMethodService() {
 
     private fun glassColor(color: Int): Int = GlassMaterial.color(this, color)
 
+    private fun brandTint(colorRes: Int, alpha: Int): Int {
+        val color = getColor(colorRes)
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
     private fun glassKeyboardSurface(): LayerDrawable =
         GlassMaterial.keyboardSurfaceDrawable(this)
 
@@ -2456,8 +2461,8 @@ class LiquidGlassImeService : InputMethodService() {
         val base = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                Color.argb(0xE8, 67, 31, 54),
-                Color.argb(0xE8, 39, 25, 47)
+                brandTint(R.color.mozera_wine, 0xE8),
+                brandTint(R.color.mozera_plum, 0xE8)
             )
         ).apply {
             cornerRadius = radius
@@ -2474,7 +2479,7 @@ class LiquidGlassImeService : InputMethodService() {
         makeActionButton(text, onClick).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(0x48, 128, 57, 91), Color.argb(0x30, 67, 35, 64))
+                intArrayOf(brandTint(R.color.mozera_accent, 0x48), brandTint(R.color.mozera_wine, 0x30))
             ).apply {
                 cornerRadius = dp(12).toFloat()
                 setStroke(dp(1), Color.argb(0x58, 255, 255, 255))
@@ -2488,7 +2493,7 @@ class LiquidGlassImeService : InputMethodService() {
         TextView(this).apply {
             this.text = text
             textSize = 13f
-            setTextColor(0xFFF4F4F5.toInt())
+            setTextColor(getColor(R.color.mozera_text_primary))
             gravity = Gravity.CENTER
             includeFontPadding = false
             minWidth = 0

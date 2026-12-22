@@ -56,7 +56,7 @@ Three small lights above the mark hint at keys and intelligent suggestions. A si
 
 ## Scope and QA
 
-This foundation updates the launcher mark, core color tokens, app system-bar colors, main background gradient, and the settings hero header so the app's first screen carries the same brand language. It does not yet claim that every hard-coded color in the keyboard engine has been migrated to tokens. That migration must be audited separately and must preserve the user's Liquid Glass material requirements.
+This foundation updates the launcher mark, core color tokens, app system-bar colors, main background gradient, settings hero header, and the keyboard's primary wine/accent surfaces so the app and IME share the same brand language. It does not yet claim that every hard-coded color in the keyboard engine has been migrated to tokens. That migration must be audited separately and must preserve the user's Liquid Glass material requirements.
 
 Before closing Stage 5:
 1. Run Android resource compilation and the full CI workflow.
