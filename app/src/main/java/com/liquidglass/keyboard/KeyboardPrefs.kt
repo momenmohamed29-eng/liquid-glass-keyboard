@@ -18,6 +18,8 @@ object KeyboardPrefs {
     private const val KEY_TOOLBAR_ACTIONS = "toolbar_actions"
     private const val KEY_TOOLBAR_VISIBLE_COUNT = "toolbar_visible_count"
     private const val KEY_SPACEBAR_CONTENT = "spacebar_content"
+    private const val KEY_REDUCED_MOTION = "reduced_motion"
+    private const val KEY_SHOW_SUGGESTIONS = "show_suggestions"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -77,11 +79,11 @@ object KeyboardPrefs {
 
     // Spacebar can show the active language, a future brand mark, or stay visually blank.
     fun getSpacebarContent(context: Context): String =
-        prefs(context).getString(KEY_SPACEBAR_CONTENT, "brand")
-            ?.takeIf { it in setOf("language", "brand", "hidden") } ?: "language"
+        prefs(context).getString(KEY_SPACEBAR_CONTENT, "language")
+            ?.takeIf { it == "hidden" } ?: "language"
 
     fun setSpacebarContent(context: Context, mode: String) {
-        val safeMode = if (mode in setOf("language", "brand", "hidden")) mode else "language"
+        val safeMode = if (mode == "hidden") "hidden" else "language"
         prefs(context).edit().putString(KEY_SPACEBAR_CONTENT, safeMode).apply()
     }
 
@@ -123,6 +125,20 @@ object KeyboardPrefs {
 
     fun setArabicDigits(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ARABIC_DIGITS, enabled).apply()
+    }
+
+    fun isReducedMotionEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_REDUCED_MOTION, true)
+
+    fun setReducedMotionEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_REDUCED_MOTION, enabled).apply()
+    }
+
+    fun isShowSuggestionsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SHOW_SUGGESTIONS, true)
+
+    fun setShowSuggestionsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SHOW_SUGGESTIONS, enabled).apply()
     }
 
     fun isHapticEnabled(context: Context): Boolean =
