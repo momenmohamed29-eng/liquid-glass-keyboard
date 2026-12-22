@@ -663,6 +663,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showKeyboardPreview() {
+        val activeInputMethod = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.DEFAULT_INPUT_METHOD
+        ).orEmpty()
+        val mozeraIsActive = activeInputMethod.startsWith("$packageName/")
+
+        val previewContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(4))
+        }
+        val previewStatus = TextView(this).apply {
+            text = if (mozeraIsActive) {
+                "MOZERA هي لوحة المفاتيح النشطة. اكتب بالأسفل لمعاينة شكلها الفعلي."
+            } else {
+                "MOZERA ليست لوحة المفاتيح النشطة حاليًا. اختر MOZERA من قائمة لوحات المفاتيح لعرضها هنا."
+            }
+            setTextColor(textSecondary)
+            textSize = 12f
+            setPadding(dp(2), 0, dp(2), dp(10))
+        }
         val previewInput = EditText(this).apply {
             hint = "اكتب هنا لتجربة لوحة MOZERA..."
             setTextColor(textPrimary)
@@ -674,16 +694,22 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = cardBackground(18, false)
         }
+        previewContent.addView(previewStatus, fullWidth())
+        previewContent.addView(previewInput, fullWidth())
         val dialog = AlertDialog.Builder(this)
             .setTitle("معاينة لوحة المفاتيح")
-            .setView(previewInput)
+            .setView(previewContent)
             .setPositiveButton("إغلاق", null)
             .create()
         dialog.setOnShowListener {
             previewInput.requestFocus()
             previewInput.post {
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showSoftInput(previewInput, InputMethodManager.SHOW_IMPLICIT)
+                if (mozeraIsActive) {
+                    imm.showSoftInput(previewInput, InputMethodManager.SHOW_IMPLICIT)
+                } else {
+                    imm.showInputMethodPicker()
+                }
             }
         }
         dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
