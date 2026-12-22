@@ -146,6 +146,21 @@ class MainActivity : AppCompatActivity() {
                     dialog.dismiss()
                 }.setNegativeButton("إغلاق", null).show()
         })
+        appearance.addView(actionButton("معدل تحديث شاشة لوحة المفاتيح", "◷") {
+            val rates = intArrayOf(0, 60, 90, 120)
+            val labels = arrayOf("تلقائي — يختار النظام", "60 هرتز", "90 هرتز", "120 هرتز")
+            val selected = rates.indexOf(KeyboardPrefs.getPreferredRefreshRate(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this).setTitle("تفضيل معدل تحديث لوحة المفاتيح")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    KeyboardPrefs.setPreferredRefreshRate(this, rates[which])
+                    notifyKeyboardSettingsChanged()
+                    dialog.dismiss()
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
+        })
+        appearance.addView(infoRow("ملاحظة الأداء", "هذا تفضيل يرسله MOZERA للنظام. لا يثبت عدد الإطارات الفعلي؛ السلاسة تعتمد أيضًا على أداء الجهاز وطريقة رسم الواجهة."))
+
         appearance.addView(settingSwitch("إظهار صف الأرقام العلوي", KeyboardPrefs.isShowNumRow(this)) {
             KeyboardPrefs.setShowNumRow(this, it)
         })
