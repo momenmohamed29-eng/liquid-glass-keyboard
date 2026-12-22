@@ -112,6 +112,32 @@ object KeyboardLanguages {
         KeyboardLanguage("bn-BD", "বাংলা", "bn-BD", bengali)
     )
 
+    /**
+     * Returns a brand-specific key map. The three profiles intentionally change
+     * Arabic key placement as well as key geometry; they are not cosmetic aliases.
+     */
+    fun rowsForStyle(language: KeyboardLanguage, style: String): List<List<String>> {
+        if (!language.isArabic) return language.rows
+        return when (style) {
+            "google" -> listOf(
+                listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
+                listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ة"),
+                listOf("ظ", "ط", "ز", "ر", "ذ", "و", "ى", "لا", "ؤ", "ئ", "ء", "د")
+            )
+            "ios" -> listOf(
+                listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"),
+                listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ة"),
+                listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "و", "ز", "ظ", "ذ")
+            )
+            "samsung" -> listOf(
+                listOf("ذ", "ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
+                listOf("د", "ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك"),
+                listOf("ة", "ظ", "ط", "ز", "ر", "و", "ى", "لا", "ؤ", "ئ", "ء")
+            )
+            else -> language.rows
+        }
+    }
+
     fun find(id: String?): KeyboardLanguage =
         all.firstOrNull { it.id == id } ?: all.first()
 }
