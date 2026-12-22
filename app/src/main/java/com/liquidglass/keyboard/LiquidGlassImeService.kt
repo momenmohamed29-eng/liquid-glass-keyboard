@@ -443,7 +443,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val scroll = strip.parent as? HorizontalScrollView
         val hasSuggestions = suggestions.isNotEmpty()
-        toolbar.visibility = if (hasSuggestions) View.GONE else View.VISIBLE
+        toolbar.visibility = View.VISIBLE
         scroll?.visibility = if (hasSuggestions) View.VISIBLE else View.GONE
     }
 
@@ -458,6 +458,7 @@ class LiquidGlassImeService : InputMethodService() {
         if (KeyboardPrefs.getSpacebarContent(this) != "brand") return
         handler.removeCallbacks(hideBrandMarkRunnable)
         mark.text = "M"
+        mark.textSize = 19f
         mark.alpha = 0f
         mark.scaleX = 0.72f
         mark.scaleY = 0.72f
