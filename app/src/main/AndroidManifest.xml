@@ -6,7 +6,7 @@
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Liquid Glass Keyboard"
+        android:label="MOZERA Keyboard"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.LiquidGlass">
@@ -25,7 +25,7 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@drawable/ic_glass_wave"
-            android:label="Liquid Glass Keyboard"
+            android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -39,7 +39,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:label="Liquid Glass Keyboard"
+            android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -53,7 +53,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/bg_liquid_glass_panel"
-            android:label="Liquid Glass Keyboard"
+            android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -64,7 +64,7 @@
         <service
             android:name=".LiquidGlassImeService"
             android:exported="true"
-            android:label="Liquid Glass Keyboard"
+            android:label="MOZERA Keyboard"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />
