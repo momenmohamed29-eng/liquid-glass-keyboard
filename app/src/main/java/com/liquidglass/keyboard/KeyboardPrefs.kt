@@ -98,7 +98,7 @@ object KeyboardPrefs {
         prefs(context).edit().putBoolean(KEY_SPACE_SWIPE_LANGUAGE, enabled).apply()
     }
 
-    val defaultToolbarActions = listOf("translate", "clipboard", "emoji", "stickers", "text_edit", "save_snippet", "voice", "settings")
+    val defaultToolbarActions = listOf("translate", "clipboard", "save_snippet", "voice", "settings", "emoji", "stickers", "text_edit")
     val allToolbarActions = listOf("translate", "clipboard", "emoji", "stickers", "text_edit", "save_snippet", "voice", "settings")
 
     fun getToolbarActions(context: Context): List<String> {
