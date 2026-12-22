@@ -1871,11 +1871,9 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val radius = dp(radiusDp).toFloat()
         val baseColors = when {
-            pressed -> intArrayOf(0xAAFFFFFF.toInt(), 0x778D929B.toInt(), 0x55565B63)
-            utility && style == "samsung" -> intArrayOf(0xAAC4C7CC.toInt(), 0x88858A92.toInt(), 0x66545A62)
-            utility && style == "ios" -> intArrayOf(0xAAC7CBD1.toInt(), 0x888F969F.toInt(), 0x665C636C.toInt())
-            utility -> intArrayOf(0x889FA4AB.toInt(), 0x667B8088, 0x44545A62)
-            else -> intArrayOf(0x55FFFFFF, 0x22E5E7EA, 0x115D626A)
+            pressed -> intArrayOf(0x88FFFFFF.toInt(), 0x55FFFFFF, 0x33FFFFFF)
+            utility -> intArrayOf(0x38FFFFFF, 0x24FFFFFF, 0x12FFFFFF)
+            else -> intArrayOf(0x28FFFFFF, 0x18FFFFFF, 0x0EFFFFFF)
         }
         val base = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, baseColors).apply {
             cornerRadius = radius
