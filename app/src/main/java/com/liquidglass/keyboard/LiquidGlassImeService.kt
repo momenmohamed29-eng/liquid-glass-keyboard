@@ -107,7 +107,6 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(3).toFloat()
         }
 
-        val langBtn = makeActionButton("🌐") { showLanguagePicker() }
         val symBtn = makeActionButton(if (isSymbolsLayout) "ABC" else "?123") {
             isSymbolsLayout = !isSymbolsLayout
             setInputView(onCreateInputView())
@@ -119,8 +118,6 @@ class LiquidGlassImeService : InputMethodService() {
             })
         }
 
-        topBar.addView(langBtn)
-        topBar.addView(spacer(dp(6)))
         topBar.addView(symBtn)
         topBar.addView(spacer(dp(6)))
         topBar.addView(voiceBtn)
@@ -288,7 +285,7 @@ class LiquidGlassImeService : InputMethodService() {
                 MotionEvent.ACTION_UP -> {
                     val distance = event.rawX - spaceDownX
                     view.background = glassKeyDrawable(false, false)
-                    if (kotlin.math.abs(distance) >= dp(42)) {
+                    if (KeyboardPrefs.isSpaceSwipeLanguageEnabled(this) && kotlin.math.abs(distance) >= dp(42)) {
                         switchPrimaryLanguage()
                     } else {
                         vibrateKey()
@@ -321,7 +318,11 @@ class LiquidGlassImeService : InputMethodService() {
             isEmojiPanelVisible = !isEmojiPanelVisible
             setInputView(onCreateInputView())
         }
-        val quickLanguageBtn = makeActionButton("🌐") { switchPrimaryLanguage() }
+        val quickLanguageBtn = makeActionButton("🌐") {
+            if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") showLanguagePicker()
+            else switchPrimaryLanguage()
+        }
+        bottomRow.layoutDirection = View.LAYOUT_DIRECTION_LTR
         bottomRow.addView(emojiBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.85f))
         bottomRow.addView(spacer(dp(4)))
         bottomRow.addView(quickLanguageBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.85f))
