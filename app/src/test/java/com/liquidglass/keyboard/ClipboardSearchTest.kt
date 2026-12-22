@@ -40,4 +40,34 @@ class ClipboardSearchTest {
             )
         )
     }
+
+    @Test
+    fun foldersNormalizeNamesAndAlwaysKeepDefault() {
+        assertEquals(
+            setOf("عام", "عمل", "شخصي"),
+            ClipboardFolderPolicy.sanitizeFolders(listOf(" عمل ", "شخصي", "  "))
+        )
+    }
+
+    @Test
+    fun assignmentsRoundTripIncludingArabicAndNewlines() {
+        val source = mapOf("سطر أول\\nسطر ثان" to "شخصي", "hello" to "عمل")
+        assertEquals(source, ClipboardFolderPolicy.decodeAssignments(
+            ClipboardFolderPolicy.encodeAssignments(source)
+        ))
+    }
+
+    @Test
+    fun assigningAndFilteringFoldersKeepsUnassignedItemsInDefault() {
+        val assignments = ClipboardFolderPolicy.assign(emptyMap(), "work note", "عمل")
+        val snippets = listOf("work note", "personal note")
+        assertEquals(listOf("work note"), ClipboardFolderPolicy.filterByFolder(snippets, assignments, "عمل"))
+        assertEquals(listOf("personal note"), ClipboardFolderPolicy.filterByFolder(snippets, assignments, "عام"))
+        assertEquals(snippets, ClipboardFolderPolicy.filterByFolder(snippets, assignments, null))
+    }
+
+    @Test
+    fun malformedFolderRowsAreIgnored() {
+        assertEquals(emptyMap<String, String>(), ClipboardFolderPolicy.decodeAssignments(listOf("broken", "%%%.")))
+    }
 }
