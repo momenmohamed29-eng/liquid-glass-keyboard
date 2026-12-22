@@ -66,3 +66,6 @@ jobs:
         with:
           name: liquid-glass-keyboard-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: ChatGPT & Codex Plugin Autopilot
+        uses: imMamdouhaboammar/chatgpt-codex-plugin-autopilot@v2.2.0
