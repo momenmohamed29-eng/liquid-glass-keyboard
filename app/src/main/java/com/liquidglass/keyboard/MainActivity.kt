@@ -21,10 +21,13 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 
 /** MOZERA settings hub: grouped controls with a consistent dark/glass design system. */
 class MainActivity : AppCompatActivity() {
-    companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742 }
+    companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742; private const val REQUEST_MIC_SETTINGS = 743 }
     private val ink = Color.rgb(7, 10, 16)
     private val textPrimary = Color.rgb(245, 248, 255)
     private val textSecondary = Color.rgb(183, 185, 190)
@@ -128,9 +131,8 @@ class MainActivity : AppCompatActivity() {
         addSlider(appearance, "شفافية طبقات الزجاج", KeyboardPrefs.getGlassOpacity(this), 0, 140, "") {
             KeyboardPrefs.setGlassOpacity(this, it)
         }
-        addSlider(appearance, "قوة التغبيش", KeyboardPrefs.getGlassBlur(this), 0, 80, "") {
-            KeyboardPrefs.setGlassBlur(this, it)
-        }
+        // Backdrop blur is intentionally disabled in the IME to protect the host
+        // app from full-screen blur; do not expose a non-functional blur slider.
         appearance.addView(settingSwitch("إظهار صف الأرقام العلوي", KeyboardPrefs.isShowNumRow(this)) {
             KeyboardPrefs.setShowNumRow(this, it)
         })
@@ -152,18 +154,38 @@ class MainActivity : AppCompatActivity() {
         })
         tools.addView(settingSwitch("تفعيل الحافظة الذكية واستقبال الصور", KeyboardPrefs.isSmartClipboardEnabled(this)) { enabled ->
             KeyboardPrefs.setSmartClipboardEnabled(this, enabled)
-            if (enabled && getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
-                    .getStringSet("images", emptySet()).isNullOrEmpty()) {
-                launchClipboardImagePicker()
-            }
+            if (enabled) launchClipboardImagePicker()
         })
-        tools.addView(infoRow("الصور في الحافظة", "اختر صورة من ملفات الجهاز مرة واحدة، وستظهر داخل لوحة الحافظة. لا نطلب صلاحية عامة للصور؛ الاختيار يتم من نافذة أندرويد الرسمية."))
+        tools.addView(actionButton("إضافة صورة إلى الحافظة", "▧") {
+            if (!KeyboardPrefs.isSmartClipboardEnabled(this)) {
+                android.widget.Toast.makeText(this, "فعّل الحافظة الذكية أولاً.", android.widget.Toast.LENGTH_SHORT).show()
+            } else launchClipboardImagePicker()
+        })
         root.addView(tools)
 
-        val smart = section("الصوت والترجمة", "تجربة مدمجة داخل MOZERA")
-        smart.addView(infoRow("الإملاء الصوتي", "واجهة التسجيل ومراجعة النص داخل MOZERA. يحتاج الميكروفون إلى إذن الاستخدام، وقد يعتمد التعرف على خدمة الكلام المتاحة بالجهاز."))
-        smart.addView(infoRow("الترجمة", "الترجمة تتم داخل واجهة الكيبورد باستخدام نموذج ML Kit. قد يحتاج تنزيل النموذج لأول مرة إلى اتصال بالإنترنت."))
-        smart.addView(infoRow("مراجعة النص", "النص الصوتي لا يُدرج تلقائيًا؛ تقدر تراجعه وتعدّله قبل إدخاله في التطبيق المفتوح."))
+        val smart = section("الصوت والترجمة", "تحكم فعلي في الأدوات والنماذج المستخدمة")
+        smart.addView(settingSwitch("تفعيل الترجمة داخل الكيبورد", KeyboardPrefs.isTranslationEnabled(this)) {
+            KeyboardPrefs.setTranslationEnabled(this, it)
+        })
+        smart.addView(actionButton("إعدادات الترجمة واللغة المستهدفة", "文") {
+            showTranslationSettings()
+        })
+        smart.addView(actionButton("تنزيل نماذج العربية والإنجليزية", "⇩") {
+            downloadTranslationModels()
+        })
+        smart.addView(actionButton("إدارة نماذج الترجمة", "⚙") {
+            showTranslationModelManager()
+        })
+        smart.addView(settingSwitch("تفعيل الإملاء الصوتي", KeyboardPrefs.isVoiceEnabled(this)) {
+            KeyboardPrefs.setVoiceEnabled(this, it)
+        })
+        smart.addView(actionButton("صلاحية الميكروفون", "🎙") {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                android.widget.Toast.makeText(this, "إذن الميكروفون مفعّل.", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC_SETTINGS)
+            }
+        })
         root.addView(smart)
 
         val privacy = section("الخصوصية والتحكم", "حماية الحقول الحساسة وتقليل البيانات المعالجة")
@@ -194,6 +216,72 @@ class MainActivity : AppCompatActivity() {
         }
         if (intent.getBooleanExtra("pick_clipboard_image", false)) {
             scroll.post { launchClipboardImagePicker() }
+        }
+    }
+
+    private fun showTranslationSettings() {
+        val values = arrayOf("auto", "ar", "en")
+        val labels = arrayOf("تلقائي: عكس لغة النص", "العربية", "English")
+        val selected = values.indexOf(KeyboardPrefs.getTranslationTarget(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("لغة الترجمة المستهدفة")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                KeyboardPrefs.setTranslationTarget(this, values[which])
+                dialog.dismiss()
+                android.widget.Toast.makeText(this, "تم حفظ إعداد الترجمة.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("تنزيل اللغتين") { _, _ -> downloadTranslationModels() }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun downloadTranslationModels() {
+        val manager = RemoteModelManager.getInstance()
+        val conditions = DownloadConditions.Builder().build()
+        val models = listOf(
+            TranslateRemoteModel.Builder("ar").build(),
+            TranslateRemoteModel.Builder("en").build()
+        )
+        var finished = 0
+        var failed = 0
+        android.widget.Toast.makeText(this, "بدأ تنزيل نماذج الترجمة العربية والإنجليزية…", android.widget.Toast.LENGTH_LONG).show()
+        models.forEach { model ->
+            manager.download(model, conditions)
+                .addOnSuccessListener {
+                    finished += 1
+                    if (finished + failed == models.size) {
+                        val message = if (failed == 0) "تم تنزيل نماذج الترجمة بنجاح."
+                            else "اكتمل التنزيل مع تعذر تنزيل نموذج واحد."
+                        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                .addOnFailureListener {
+                    failed += 1
+                    if (finished + failed == models.size) {
+                        android.widget.Toast.makeText(this, "تعذر تنزيل بعض النماذج. تحقق من الاتصال وحاول مجددًا.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+        }
+    }
+
+    private fun showTranslationModelManager() {
+        val manager = RemoteModelManager.getInstance()
+        val arabic = TranslateRemoteModel.Builder("ar").build()
+        val english = TranslateRemoteModel.Builder("en").build()
+        manager.isModelDownloaded(arabic).addOnSuccessListener { arReady ->
+            manager.isModelDownloaded(english).addOnSuccessListener { enReady ->
+                val labels = arrayOf(
+                    "العربية: " + if (arReady) "تم التنزيل" else "غير محمّلة",
+                    "الإنجليزية: " + if (enReady) "تم التنزيل" else "غير محمّلة"
+                )
+                AlertDialog.Builder(this).setTitle("حالة نماذج الترجمة")
+                    .setMessage(labels.joinToString("\\n"))
+                    .setPositiveButton("تنزيل/تحديث") { _, _ -> downloadTranslationModels() }
+                    .setNegativeButton("إغلاق", null)
+                    .show()
+            }
+        }.addOnFailureListener {
+            android.widget.Toast.makeText(this, "تعذر قراءة حالة نماذج الترجمة.", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -251,6 +339,10 @@ class MainActivity : AppCompatActivity() {
                 android.widget.Toast.makeText(this, "لم يتم منح إذن الميكروفون. يمكنك المحاولة مرة أخرى من زر الميكروفون.", android.widget.Toast.LENGTH_LONG).show()
             }
             finish()
+        } else if (requestCode == REQUEST_MIC_SETTINGS) {
+            val message = if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+                "إذن الميكروفون مفعّل." else "لم يتم منح إذن الميكروفون."
+            android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
