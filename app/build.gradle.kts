@@ -43,7 +43,7 @@ android {
 val mozeraDictionaryAssets = layout.buildDirectory.dir("generated/mozera-dictionary-assets")
 android.sourceSets.getByName("main").assets.srcDir(mozeraDictionaryAssets)
 
-val prepareMozeraDictionaries by tasks.registering {
+val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
     outputs.dir(mozeraDictionaryAssets)
     doLast {
         val outputDir = File(mozeraDictionaryAssets.get().asFile, "dictionary")
@@ -56,21 +56,37 @@ val prepareMozeraDictionaries by tasks.registering {
             val outputFile = File(outputDir, outputName)
             if (!outputFile.exists() || outputFile.length() == 0L) {
                 val temporaryFile = File(outputDir, "$outputName.tmp")
-                URL(sourceUrl).openConnection().apply {
-                    connectTimeout = 20_000
-                    readTimeout = 90_000
-                }.getInputStream().use { raw ->
-                    GZIPInputStream(raw).bufferedReader(Charsets.UTF_8).useLines { lines ->
-                        temporaryFile.bufferedWriter(Charsets.UTF_8).use { writer ->
-                            lines.take(50_000).forEach { line ->
-                                val word = line.substringBefore(' ').trim()
-                                if (word.isNotEmpty() && word.any { it.isLetter() }) {
-                                    writer.append(word)
-                                    writer.newLine()
+                var downloaded = false
+                var lastFailure: Exception? = null
+                for (attempt in 1..3) {
+                    try {
+                        temporaryFile.delete()
+                        URL(sourceUrl).openConnection().apply {
+                            connectTimeout = 20_000
+                            readTimeout = 90_000
+                        }.getInputStream().use { raw ->
+                            GZIPInputStream(raw).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                                temporaryFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+                                    lines.take(50_000).forEach { line ->
+                                        val word = line.substringBefore(' ').trim()
+                                        if (word.isNotEmpty() && word.any { it.isLetter() }) {
+                                            writer.append(word)
+                                            writer.newLine()
+                                        }
+                                    }
                                 }
                             }
                         }
+                        downloaded = temporaryFile.exists() && temporaryFile.length() > 0L
+                        if (downloaded) break
+                    } catch (failure: Exception) {
+                        lastFailure = failure
+                        temporaryFile.delete()
+                        if (attempt < 3) Thread.sleep(attempt * 5_000L)
                     }
+                }
+                check(downloaded) {
+                    "Unable to download $outputName after 3 attempts: ${lastFailure?.message ?: "empty download"}"
                 }
                 if (!temporaryFile.renameTo(outputFile)) {
                     temporaryFile.copyTo(outputFile, overwrite = true)
