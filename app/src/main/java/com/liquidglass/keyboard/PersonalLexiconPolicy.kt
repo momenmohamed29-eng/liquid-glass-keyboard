@@ -14,8 +14,8 @@ internal object PersonalLexiconPolicy {
     private val wordPattern = Regex("""[\p{L}][\p{L}\p{M}'’\-]{1,30}$""")
 
     fun completedToken(textBeforeCursor: String): String? {
-        val content = textBeforeCursor.trimEnd()
-        val withoutSeparator = content.dropLast(1).trimEnd()
+        if (textBeforeCursor.isEmpty() || textBeforeCursor.last().isLetterOrDigit()) return null
+        val withoutSeparator = textBeforeCursor.dropLast(1).trimEnd()
         if (withoutSeparator.isBlank()) return null
         return when {
             emailPattern.containsMatchIn(withoutSeparator) ->
