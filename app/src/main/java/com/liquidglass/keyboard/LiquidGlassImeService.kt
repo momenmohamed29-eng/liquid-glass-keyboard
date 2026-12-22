@@ -51,10 +51,12 @@ class LiquidGlassImeService : InputMethodService() {
     private val handler = Handler(Looper.getMainLooper())
     private val layoutChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_START_VOICE && isInputViewShown) {
+            if (intent?.action == ACTION_START_VOICE) {
                 isVoicePanelVisible = true
-                setInputView(onCreateInputView())
-                startInlineVoice()
+                if (isInputViewShown) {
+                    setInputView(onCreateInputView())
+                    startInlineVoice()
+                }
             } else if (intent?.action == ACTION_LAYOUT_CHANGED && isInputViewShown) {
                 setInputView(onCreateInputView())
             }
