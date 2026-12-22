@@ -202,7 +202,6 @@ class LiquidGlassImeService : InputMethodService() {
         lastRenderedSuggestions = emptyList()
         applyPreferredRefreshRate()
         applyGlassWindowEffect()
-        val alpha = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 140)
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
         val root = LinearLayout(this).apply {
