@@ -140,7 +140,7 @@ object SmartSuggestionEngine {
         "have" to listOf("a nice day", "a good one", "a great weekend")
     )
 
-    fun suggest(textBeforeCursor: String, isArabic: Boolean): List<KeyboardSuggestion> {
+    fun suggest(\n        textBeforeCursor: String,\n        isArabic: Boolean,\n        dictionaryCandidates: List<String> = emptyList()\n    ): List<KeyboardSuggestion> {
         val trimmed = textBeforeCursor.trimEnd()
         if (trimmed.isEmpty()) return emptyList()
         val isAfterSpace = textBeforeCursor.lastOrNull()?.isWhitespace() == true
@@ -165,6 +165,10 @@ object SmartSuggestionEngine {
         val dictionary = if (isArabic) arabic else english
         dictionary[normalizedLastWord]?.let { matches ->
             return matches.take(3).map { KeyboardSuggestion(it, lastWord.length) }
+        }
+
+        if (dictionaryCandidates.isNotEmpty()) {
+            return dictionaryCandidates.take(3).map { KeyboardSuggestion(it, lastWord.length) }
         }
 
         val vocabulary = if (isArabic) arabicWords else englishWords
