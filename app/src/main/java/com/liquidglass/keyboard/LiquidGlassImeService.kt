@@ -27,6 +27,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.HorizontalScrollView
+import android.text.InputType
 
 class LiquidGlassImeService : InputMethodService() {
 
@@ -61,6 +63,8 @@ class LiquidGlassImeService : InputMethodService() {
         get() = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
     private var isDeleting = false
     private var voiceInputConnection: InputConnection? = null
+    private var toolbarView: LinearLayout? = null
+    private var suggestionStrip: LinearLayout? = null
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
@@ -138,7 +142,25 @@ class LiquidGlassImeService : InputMethodService() {
                 putExtra("open_toolbar_customizer", true)
             })
         }, LinearLayout.LayoutParams(0, dp(42), 0.8f))
+        toolbarView = topBar
         root.addView(topBar)
+
+        val suggestionScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48)
+            ).apply { topMargin = dp(3); bottomMargin = dp(2) }
+        }
+        val suggestions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        suggestionScroll.addView(suggestions)
+        suggestionStrip = suggestions
+        root.addView(suggestionScroll)
 
         if (isEmojiPanelVisible || isStickerPanelVisible) {
             val emojiPanel = LinearLayout(this).apply {
@@ -362,8 +384,59 @@ class LiquidGlassImeService : InputMethodService() {
         bottomRow.addView(spacer(dp(4)))
         bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f))
         root.addView(bottomRow)
+        updateSmartSuggestions()
 
         return root
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        updateSmartSuggestions()
+    }
+
+    private fun updateSmartSuggestions() {
+        val strip = suggestionStrip ?: return
+        val toolbar = toolbarView ?: return
+        val editor = currentInputEditorInfo
+        val inputType = editor?.inputType ?: 0
+        val variation = inputType and android.text.InputType.TYPE_MASK_VARIATION
+        val isSensitive = variation == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        val before = if (isSensitive) null else currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
+        val word = before?.takeWhileFromEnd { it.isLetter() }.orEmpty()
+        val suggestions = if (word.isBlank()) emptyList() else
+            SmartSuggestionEngine.suggest(word, currentLanguage.isArabic)
+        strip.removeAllViews()
+        suggestions.forEach { suggestion ->
+            val chip = makeActionButton(suggestion) {
+                val connection = currentInputConnection ?: return@makeActionButton
+                connection.deleteSurroundingText(word.length, 0)
+                connection.commitText(suggestion, 1)
+            }
+            strip.addView(chip, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(40)
+            ).apply { leftMargin = dp(3); rightMargin = dp(3) })
+        }
+        val scroll = strip.parent as? HorizontalScrollView
+        val hasSuggestions = suggestions.isNotEmpty()
+        toolbar.visibility = if (hasSuggestions) View.GONE else View.VISIBLE
+        scroll?.visibility = if (hasSuggestions) View.VISIBLE else View.GONE
+    }
+
+    private fun String.takeWhileFromEnd(predicate: (Char) -> Boolean): String {
+        var index = length
+        while (index > 0 && predicate(this[index - 1])) index--
+        return substring(index)
     }
 
     private fun toolbarIcon(action: String): String = when (action) {
