@@ -1796,8 +1796,10 @@ class LiquidGlassImeService : InputMethodService() {
                             val assignments = getSnippetFolderAssignments().mapValues { (_, value) ->
                                 if (value == folder) ClipboardFolderPolicy.DEFAULT_FOLDER else value
                             }
+                            val active = prefs.getString("active_folder", "*") ?: "*"
                             prefs.edit().putStringSet("folders", remaining)
-                                .putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(assignments)).apply()
+                                .putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(assignments))
+                                .putString("active_folder", if (active == folder) "*" else active).apply()
                             if (isInputViewShown) setInputView(onCreateInputView())
                         }.show()
                 }
