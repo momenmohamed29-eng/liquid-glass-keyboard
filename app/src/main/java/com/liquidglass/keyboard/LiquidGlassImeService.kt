@@ -193,10 +193,10 @@ class LiquidGlassImeService : InputMethodService() {
             background = glassPanelDrawable(dp(18), true)
             elevation = dp(5).toFloat()
         }
-        val quickButton = makeActionButton("⠿") {
+        val quickButton = makeIconActionButton(R.drawable.ic_tool_sparkle, "الأدوات السريعة") {
             isQuickSettingsVisible = !isQuickSettingsVisible
             setInputView(onCreateInputView())
-        }.apply { contentDescription = "الأدوات السريعة"; textSize = 21f }
+        }
         topBar.addView(quickButton, LinearLayout.LayoutParams(dp(42), dp(40)))
         val suggestionScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -219,7 +219,7 @@ class LiquidGlassImeService : InputMethodService() {
         suggestionStrip = suggestions
         suggestionContainer = suggestionScroll
         topBar.addView(suggestionScroll, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
-        val microphoneButton = makeActionButton("🎙") { launchVoiceInput() }.apply { textSize = 19f; contentDescription = "الإملاء الصوتي" }
+        val microphoneButton = makeIconActionButton(R.drawable.ic_tool_mic, "الإملاء الصوتي") { launchVoiceInput() }
         topBar.addView(microphoneButton, LinearLayout.LayoutParams(dp(42), dp(40)))
         topBar.layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         toolbarView = topBar
@@ -452,10 +452,10 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(4).toFloat()
             contentDescription = "إدخال أو إرسال"
         }
-        val emojiBtn = makeActionButton("☺") {
+        val emojiBtn = makeIconActionButton(R.drawable.ic_tool_emoji, "الإيموجي") {
             isEmojiPanelVisible = !isEmojiPanelVisible
             setInputView(onCreateInputView())
-        }.apply { contentDescription = "الإيموجي"; textSize = 20f }
+        }
         bottomRow.layoutDirection = View.LAYOUT_DIRECTION_LTR
         val symbolsLabel = when {
             !isSymbolsLayout -> "?١٢٣"
@@ -478,10 +478,10 @@ class LiquidGlassImeService : InputMethodService() {
             if (isSymbolsLayout) { isSymbolsSecondPage = !isSymbolsSecondPage; setInputView(onCreateInputView()) }
             true
         }
-        val languageButton = makeActionButton("🌐") {
+        val languageButton = makeIconActionButton(R.drawable.ic_tool_language, "تبديل اللغة") {
             if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") showLanguagePicker()
             else switchPrimaryLanguage()
-        }.apply { contentDescription = "تبديل اللغة"; textSize = 18f }
+        }
         val commaButton = makeKeyButton("،") {
             currentInputConnection?.commitText(if (currentLanguage.isArabic) "،" else ",", 1)
         }.apply { contentDescription = "فاصلة"; textSize = 18f }
@@ -696,6 +696,18 @@ class LiquidGlassImeService : InputMethodService() {
         return substring(index)
     }
 
+    private fun toolbarIconResource(action: String): Int = when (action) {
+        "translate" -> R.drawable.ic_tool_translate
+        "clipboard" -> R.drawable.ic_tool_clipboard
+        "text_edit" -> R.drawable.ic_tool_edit
+        "save_snippet" -> R.drawable.ic_tool_bookmark
+        "voice" -> R.drawable.ic_tool_mic
+        "settings" -> R.drawable.ic_tool_settings
+        "emoji" -> R.drawable.ic_tool_emoji
+        "stickers" -> R.drawable.ic_tool_sparkle
+        else -> R.drawable.ic_tool_sparkle
+    }
+
     private fun toolbarIcon(action: String): String = when (action) {
         "translate" -> "文"
         "stickers" -> "✦"
@@ -755,10 +767,14 @@ class LiquidGlassImeService : InputMethodService() {
             .take(KeyboardPrefs.getToolbarVisibleCount(this))
         visibleActions.forEach { action ->
             val label = toolbarLabel(action)
-            actions.addView(makeActionButton(toolbarIcon(action) + "\\n" + label) {
+            actions.addView(makeActionButton(label) {
                 runToolbarAction(action)
             }.apply {
-                textSize = 11f
+                textSize = 10f
+                gravity = Gravity.CENTER
+                compoundDrawablePadding = dp(4)
+                setCompoundDrawablesWithIntrinsicBounds(0, toolbarIconResource(action), 0, 0)
+                setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
                 contentDescription = label
             }, LinearLayout.LayoutParams(dp(76), dp(58)).apply {
                 leftMargin = dp(2)
@@ -1320,12 +1336,16 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(12).toFloat()
             isClippingEnabled = true
         }
-        // Anchor the alternatives directly above the pressed key. Using
-        // showAsDropDown keeps the popup attached to that key while the IME
-        // window is resized or moved by the system.
-        val horizontalOffset = ((anchor.width - popupWidth) / 2)
-            .coerceIn(-popupWidth + dp(8), anchor.width - dp(8))
-        popup.showAsDropDown(anchor, horizontalOffset, -anchor.height - popupHeight, Gravity.TOP)
+        // Position the popup in the IME window above the exact pressed key.
+        // Absolute window coordinates avoid showAsDropDown's below-anchor fallback
+        // when the keyboard is close to the bottom edge of the screen.
+        val location = IntArray(2)
+        anchor.getLocationInWindow(location)
+        val parent = anchor.rootView
+        val maxX = (parent.width - popupWidth - dp(4)).coerceAtLeast(dp(4))
+        val x = (location[0] + (anchor.width - popupWidth) / 2).coerceIn(dp(4), maxX)
+        val y = (location[1] - popupHeight - dp(8)).coerceAtLeast(dp(4))
+        popup.showAtLocation(parent, Gravity.TOP or Gravity.LEFT, x, y)
         return true
     }
 
@@ -1399,6 +1419,22 @@ class LiquidGlassImeService : InputMethodService() {
             minWidth = 0
             setPadding(dp(8), dp(5), dp(8), dp(5))
             background = glassPanelDrawable(12, true)
+            elevation = dp(3).toFloat()
+            setOnClickListener {
+                vibrateKey()
+                onClick()
+            }
+        }
+
+    private fun makeIconActionButton(iconRes: Int, description: String, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = ""
+            contentDescription = description
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            background = glassPanelDrawable(12, true)
+            setCompoundDrawablesWithIntrinsicBounds(iconRes, 0, 0, 0)
+            setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
             elevation = dp(3).toFloat()
             setOnClickListener {
                 vibrateKey()

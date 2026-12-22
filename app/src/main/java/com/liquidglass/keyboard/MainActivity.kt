@@ -154,9 +154,10 @@ class MainActivity : AppCompatActivity() {
         })
         tools.addView(settingSwitch("تفعيل الحافظة الذكية واستقبال الصور", KeyboardPrefs.isSmartClipboardEnabled(this)) { enabled ->
             KeyboardPrefs.setSmartClipboardEnabled(this, enabled)
-            if (enabled) launchClipboardImagePicker()
+            if (enabled && getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+                    .getStringSet("images", emptySet()).isNullOrEmpty()) launchClipboardImagePicker()
         })
-        tools.addView(actionButton("إضافة صورة إلى الحافظة", "▧") {
+        tools.addView(vectorActionButton("إضافة صورة إلى الحافظة", R.drawable.ic_tool_clipboard) {
             if (!KeyboardPrefs.isSmartClipboardEnabled(this)) {
                 android.widget.Toast.makeText(this, "فعّل الحافظة الذكية أولاً.", android.widget.Toast.LENGTH_SHORT).show()
             } else launchClipboardImagePicker()
@@ -167,19 +168,19 @@ class MainActivity : AppCompatActivity() {
         smart.addView(settingSwitch("تفعيل الترجمة داخل الكيبورد", KeyboardPrefs.isTranslationEnabled(this)) {
             KeyboardPrefs.setTranslationEnabled(this, it)
         })
-        smart.addView(actionButton("إعدادات الترجمة واللغة المستهدفة", "文") {
+        smart.addView(vectorActionButton("إعدادات الترجمة واللغة المستهدفة", R.drawable.ic_tool_translate) {
             showTranslationSettings()
         })
-        smart.addView(actionButton("تنزيل نماذج العربية والإنجليزية", "⇩") {
+        smart.addView(vectorActionButton("تنزيل نماذج العربية والإنجليزية", R.drawable.ic_tool_bookmark) {
             downloadTranslationModels()
         })
-        smart.addView(actionButton("إدارة نماذج الترجمة", "⚙") {
+        smart.addView(vectorActionButton("إدارة نماذج الترجمة", R.drawable.ic_tool_settings) {
             showTranslationModelManager()
         })
         smart.addView(settingSwitch("تفعيل الإملاء الصوتي", KeyboardPrefs.isVoiceEnabled(this)) {
             KeyboardPrefs.setVoiceEnabled(this, it)
         })
-        smart.addView(actionButton("صلاحية الميكروفون", "🎙") {
+        smart.addView(vectorActionButton("صلاحية الميكروفون", R.drawable.ic_tool_mic) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 android.widget.Toast.makeText(this, "إذن الميكروفون مفعّل.", android.widget.Toast.LENGTH_SHORT).show()
             } else {
@@ -409,6 +410,17 @@ class MainActivity : AppCompatActivity() {
             layoutParams = fullWidth().apply { bottomMargin = dp(8) }
             setOnClickListener { onClick() }
         }
+    }
+
+    private fun vectorActionButton(label: String, iconRes: Int, onClick: () -> Unit): Button {
+        val button = actionButton(label, "", onClick).apply {
+            text = label
+            layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
+            compoundDrawablePadding = dp(12)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
+            setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(textPrimary))
+        }
+        return button
     }
 
     private fun settingSwitch(label: String, initial: Boolean, onChange: (Boolean) -> Unit): Switch {
