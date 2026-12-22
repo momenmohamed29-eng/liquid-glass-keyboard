@@ -807,6 +807,14 @@ class LiquidGlassImeService : InputMethodService() {
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        titleRow.addView(makeActionButton("تعديل") {
+            isQuickSettingsVisible = false
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .putExtra("open_toolbar_customizer", true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }, LinearLayout.LayoutParams(dp(68), dp(38)))
         titleRow.addView(makeActionButton("×") {
             isQuickSettingsVisible = false
             translationResult = null
