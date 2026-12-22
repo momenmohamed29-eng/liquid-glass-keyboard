@@ -128,6 +128,9 @@ class LiquidGlassImeService : InputMethodService() {
     private var isClipboardPanelVisible = false
     private var translationResult: String? = null
     private var translationSourceText: String = ""
+    private var translationInputConnection: InputConnection? = null
+    private var translationSourceWasSelection = false
+    private var translationReplaceLength = 0
     private var isTranslationPanelVisible = false
     private var isVoicePanelVisible = false
     private var voiceRecognizer: SpeechRecognizer? = null
@@ -893,16 +896,48 @@ class LiquidGlassImeService : InputMethodService() {
                 topMargin = dp(6)
             })
             panel.addView(makeActionButton("إدراج الترجمة") {
-                currentInputConnection?.commitText(translated, 1)
-                translationResult = null
-                translationSourceText = ""
-                isTranslationPanelVisible = false
-                setInputView(onCreateInputView())
+                insertTranslationResult(translated)
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
                 topMargin = dp(6)
             })
         }
         return panel
+    }
+
+    private fun insertTranslationResult(translated: String) {
+        val connection = translationInputConnection
+        if (connection == null || currentInputConnection !== connection) {
+            showToolbarMessage("حقل الكتابة تغيّر. افتح الترجمة مرة أخرى.")
+            return
+        }
+        if (translationSourceWasSelection) {
+            val currentSelection = connection.getSelectedText(0)?.toString().orEmpty()
+            if (currentSelection != translationSourceText) {
+                showToolbarMessage("التحديد تغيّر. لن أستبدل نصًا غير مقصود.")
+                return
+            }
+            connection.commitText(translated, 1)
+        } else {
+            val replaceLength = translationReplaceLength
+            if (replaceLength <= 0) {
+                showToolbarMessage("لا يوجد نص أصلي لاستبداله.")
+                return
+            }
+            val currentTail = connection.getTextBeforeCursor(replaceLength, 0)?.toString().orEmpty()
+            if (currentTail != translationSourceText) {
+                showToolbarMessage("النص تغيّر منذ فتح الترجمة. افتحها مرة أخرى لتجنب استبدال نص خاطئ.")
+                return
+            }
+            connection.deleteSurroundingText(replaceLength, 0)
+            connection.commitText(translated, 1)
+        }
+        translationResult = null
+        translationSourceText = ""
+        translationInputConnection = null
+        translationSourceWasSelection = false
+        translationReplaceLength = 0
+        isTranslationPanelVisible = false
+        setInputView(onCreateInputView())
     }
 
     private fun runToolbarAction(action: String) {
@@ -916,9 +951,13 @@ class LiquidGlassImeService : InputMethodService() {
                     showToolbarMessage("الترجمة متوقفة. فعّلها من إعدادات MOZERA.")
                     return
                 }
-                val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
-                translationSourceText = if (selected.isNotBlank()) selected else
-                    currentInputConnection?.getTextBeforeCursor(500, 0)?.toString().orEmpty()
+                val connection = currentInputConnection ?: return
+                val selected = connection.getSelectedText(0)?.toString().orEmpty()
+                translationInputConnection = connection
+                translationSourceWasSelection = selected.isNotBlank()
+                translationSourceText = if (translationSourceWasSelection) selected else
+                    connection.getTextBeforeCursor(500, 0)?.toString().orEmpty()
+                translationReplaceLength = if (translationSourceWasSelection) 0 else translationSourceText.length
                 translationResult = null
                 isQuickSettingsVisible = false
                 isTranslationPanelVisible = true
