@@ -15,6 +15,8 @@ object KeyboardPrefs {
     private const val KEY_LANGUAGE_BUTTON_ACTION = "language_button_action"
     private const val KEY_SPACE_SWIPE_LANGUAGE = "space_swipe_language"
     private const val KEY_KEYBOARD_STYLE = "keyboard_style"
+    private const val KEY_TOOLBAR_ACTIONS = "toolbar_actions"
+    private const val KEY_TOOLBAR_VISIBLE_COUNT = "toolbar_visible_count"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -77,6 +79,27 @@ object KeyboardPrefs {
 
     fun setSpaceSwipeLanguageEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_SPACE_SWIPE_LANGUAGE, enabled).apply()
+    }
+
+    val defaultToolbarActions = listOf("translate", "stickers", "emoji", "clipboard", "text_edit", "voice", "settings")
+    val allToolbarActions = listOf("translate", "stickers", "emoji", "clipboard", "text_edit", "voice", "settings")
+
+    fun getToolbarActions(context: Context): List<String> {
+        val saved = prefs(context).getString(KEY_TOOLBAR_ACTIONS, null) ?: return defaultToolbarActions
+        val valid = saved.split(",").filter { it in allToolbarActions }.distinct()
+        return valid
+    }
+
+    fun setToolbarActions(context: Context, actions: List<String>) {
+        val valid = actions.filter { it in allToolbarActions }.distinct()
+        prefs(context).edit().putString(KEY_TOOLBAR_ACTIONS, valid.joinToString(",")).apply()
+    }
+
+    fun getToolbarVisibleCount(context: Context): Int =
+        prefs(context).getInt(KEY_TOOLBAR_VISIBLE_COUNT, 5).coerceIn(2, 7)
+
+    fun setToolbarVisibleCount(context: Context, count: Int) {
+        prefs(context).edit().putInt(KEY_TOOLBAR_VISIBLE_COUNT, count.coerceIn(2, 7)).apply()
     }
 
     fun getKeyboardStyle(context: Context): String =
