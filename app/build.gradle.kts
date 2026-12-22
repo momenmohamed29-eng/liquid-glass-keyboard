@@ -63,6 +63,10 @@ android.sourceSets.getByName("main").assets.srcDir(mozeraDictionaryAssets)
 val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
     outputs.dir(mozeraDictionaryAssets)
     doLast {
+        if (providers.gradleProperty("mozeraOfflineDictionaries").orNull == "true") {
+            logger.lifecycle("MOZERA dictionary downloads skipped by -PmozeraOfflineDictionaries=true; the IME will use its bundled starter vocabulary.")
+            return@doLast
+        }
         val outputDir = File(mozeraDictionaryAssets.get().asFile, "dictionary")
         outputDir.mkdirs()
         // Two independent hosting paths per language. The preferred compressed
@@ -125,8 +129,9 @@ val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
                         }
                     }
                 }
-                check(downloaded) {
-                    "Unable to download $outputName from all configured sources: ${lastFailure?.message ?: "empty download"}"
+                if (!downloaded) {
+                    logger.warn("MOZERA dictionary $outputName could not be downloaded (${lastFailure?.message ?: "empty download"}). The app will use its built-in starter vocabulary instead.")
+                    return@forEach
                 }
                 if (!temporaryFile.renameTo(outputFile)) {
                     temporaryFile.copyTo(outputFile, overwrite = true)

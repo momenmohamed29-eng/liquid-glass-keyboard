@@ -89,7 +89,7 @@ jobs:
       - name: Run unit tests
         run: |
           for attempt in 1 2 3; do
-            if gradle testDebugUnitTest --stacktrace; then
+            if gradle testDebugUnitTest -PmozeraOfflineDictionaries=true --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
@@ -99,7 +99,7 @@ jobs:
       - name: Run Android lint
         run: |
           for attempt in 1 2 3; do
-            if gradle lintDebug --stacktrace; then
+            if gradle lintDebug -PmozeraOfflineDictionaries=true --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
