@@ -15,7 +15,8 @@ import com.google.mlkit.nl.translate.TranslatorOptions
 class LiveTranslationController(
     context: Context,
     private val onResult: (String) -> Unit,
-    private val onError: (String) -> Unit
+    private val onError: (String) -> Unit,
+    private val onStatus: (String) -> Unit = {}
 ) {
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
@@ -84,10 +85,12 @@ class LiveTranslationController(
             )
         }
         if (key in readyKeys) {
+            onStatus("translating")
             translateWithReadyModel(text, translator, id)
             return
         }
 
+        onStatus("downloading")
         latestWhileLoading[key] = PendingTranslation(text, id, translator)
         if (!loadingKeys.add(key)) return
 
@@ -97,6 +100,7 @@ class LiveTranslationController(
                 loadingKeys.remove(key)
                 val latest = latestWhileLoading.remove(key) ?: return@addOnSuccessListener
                 if (!closed && latest.requestId == requestId) {
+                    onStatus("translating")
                     translateWithReadyModel(latest.text, latest.translator, latest.requestId)
                 }
             }
