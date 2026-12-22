@@ -13,7 +13,8 @@ object KeyboardDictionary {
     private data class Index(
         val byFirstLetter: Map<Char, List<String>>,
         val byFirstTwoLetters: Map<String, List<String>>,
-        val allWords: List<String>
+        val allWords: List<String>,
+        val byNormalizedLength: Map<Int, List<String>>
     )
 
     @Volatile private var arabicIndex: Index? = null
@@ -65,9 +66,17 @@ object KeyboardDictionary {
         personalCandidates: List<String> = emptyList()
     ): String? {
         val index = if (isArabic) arabicIndex else englishIndex
-        val candidates = (index?.allWords ?: SmartSuggestionEngine.offlineWords(isArabic)) +
-            personalCandidates
-        return AutocorrectEngine.correction(word, candidates, isArabic)
+        val normalizedLength = KeyboardTextNormalizer.normalize(word).length
+        val maxDistance = if (normalizedLength >= 8) 2 else 1
+        val dictionaryCandidates = if (index == null) {
+            SmartSuggestionEngine.offlineWords(isArabic)
+        } else {
+            (normalizedLength - maxDistance..normalizedLength + maxDistance)
+                .flatMap { index.byNormalizedLength[it].orEmpty() }
+        }
+        return AutocorrectEngine.correction(
+            word, dictionaryCandidates + personalCandidates, isArabic
+        )
     }
 
     private fun load(context: Context, assetPath: String): Index {
@@ -94,7 +103,8 @@ object KeyboardDictionary {
                 }
             }
         }
-        return Index(first, firstTwo, words)
+        val byLength = words.groupBy { KeyboardTextNormalizer.normalize(it).length }
+        return Index(first, firstTwo, words, byLength)
     }
 
 }
