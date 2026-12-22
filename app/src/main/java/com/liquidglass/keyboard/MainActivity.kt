@@ -1,5 +1,6 @@
 package com.liquidglass.keyboard
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -49,6 +50,33 @@ class MainActivity : AppCompatActivity() {
         root.addView(makeActionButton("2. اختيار Liquid Glass كلوحة افتراضية") {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
+        })
+
+        val languageStatus = TextView(this).apply {
+            setTextColor(Color.parseColor("#BAE6FD"))
+            textSize = 15f
+            setPadding(0, 26, 0, 10)
+        }
+        fun refreshLanguageStatus() {
+            val selected = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
+            languageStatus.text = "لغة الكتابة الحالية: ${selected.name}"
+        }
+        refreshLanguageStatus()
+        root.addView(languageStatus)
+        root.addView(makeActionButton("إدارة لغات الكتابة والدول") {
+            val languages = KeyboardLanguages.all
+            val labels = languages.map { it.name }.toTypedArray()
+            val selectedIndex = languages.indexOfFirst { it.id == KeyboardPrefs.getLanguageId(this) }
+                .coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("اختر لغة الكتابة")
+                .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
+                    KeyboardPrefs.setLanguageId(this, languages[which].id)
+                    refreshLanguageStatus()
+                    dialog.dismiss()
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
         })
 
         val heightValue = TextView(this).apply {
