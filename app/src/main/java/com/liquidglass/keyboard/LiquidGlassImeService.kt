@@ -1287,10 +1287,37 @@ class LiquidGlassImeService : InputMethodService() {
         requestLiveTranslation(source)
     }
 
+    private fun isWordBoundary(value: String): Boolean =
+        value.length == 1 && (value[0].isWhitespace() || value[0] in ".,!?؟،;:")
+
+    private fun correctedWord(word: String): String {
+        val isArabic = currentLanguage.isArabic
+        val normalized = if (isArabic && KeyboardPrefs.isArabicHamzaNormalizationEnabled(this)) {
+            ArabicHamzaNormalizer.normalizeWord(word)
+        } else word
+        if (normalized != word) return normalized
+        if (!KeyboardPrefs.isAutocorrectEnabled(this)) return word
+        return KeyboardDictionary.correctCached(word, isArabic) ?: word
+    }
+
+    private fun correctEditableWordBeforeBoundary(field: EditText) {
+        if (isSensitiveEditor()) return
+        val start = field.selectionStart.coerceAtLeast(0)
+        val end = field.selectionEnd.coerceAtLeast(0)
+        if (start != end) return
+        val before = field.text?.substring(0, start).orEmpty()
+        val match = Regex("[\\p{L}\\p{M}]+$").find(before) ?: return
+        val corrected = correctedWord(match.value)
+        if (corrected == match.value) return
+        field.text?.replace(match.range.first, start, corrected)
+        field.setSelection(match.range.first + corrected.length)
+    }
+
     private fun commitKeyboardText(value: String) {
         if (isTranslationPanelVisible) {
             val field = translationInputField
             if (field != null) {
+                if (isWordBoundary(value)) correctEditableWordBeforeBoundary(field)
                 val start = field.selectionStart.coerceAtLeast(0)
                 val end = field.selectionEnd.coerceAtLeast(0)
                 val editable = field.text
@@ -1301,7 +1328,20 @@ class LiquidGlassImeService : InputMethodService() {
                 return
             }
         }
-        currentInputConnection?.commitText(value, 1)
+        val connection = currentInputConnection ?: return
+        if (isWordBoundary(value) && !isSensitiveEditor()) {
+            val before = connection.getTextBeforeCursor(100, 0)?.toString().orEmpty()
+            val match = Regex("[\\p{L}\\p{M}]+$").find(before)
+            if (match != null) {
+                val corrected = correctedWord(match.value)
+                if (corrected != match.value) {
+                    connection.deleteSurroundingText(match.value.length, 0)
+                    connection.commitText(corrected + value, 1)
+                    return
+                }
+            }
+        }
+        connection.commitText(value, 1)
     }
 
     private fun deleteKeyboardText() {
