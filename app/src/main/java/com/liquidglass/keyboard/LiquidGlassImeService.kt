@@ -426,7 +426,11 @@ class LiquidGlassImeService : InputMethodService() {
         val suggestions = if (isSensitive || !KeyboardPrefs.isShowSuggestionsEnabled(this) || before.isNullOrBlank()) {
             emptyList()
         } else {
-            SmartSuggestionEngine.suggest(before, currentLanguage.isArabic)
+            val prefix = Regex("[\\\\p{L}]+$").find(before.trimEnd())?.value.orEmpty()
+            val dictionaryCandidates = if (prefix.isNotEmpty() && before.lastOrNull()?.isWhitespace() != true) {
+                KeyboardDictionary.completions(this, prefix, currentLanguage.isArabic)
+            } else emptyList()
+            SmartSuggestionEngine.suggest(before, currentLanguage.isArabic, dictionaryCandidates)
         }
         toolbar.visibility = View.VISIBLE
         if (suggestions == lastRenderedSuggestions) return
