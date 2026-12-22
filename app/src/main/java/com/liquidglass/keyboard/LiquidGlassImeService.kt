@@ -738,8 +738,10 @@ class LiquidGlassImeService : InputMethodService() {
 
     private fun toolbarIconResource(action: String): Int = when (action) {
         "translate" -> R.drawable.ic_tool_translate
-        "clipboard", "copy", "paste" -> R.drawable.ic_tool_clipboard
-        "cut" -> R.drawable.ic_tool_edit
+        "clipboard" -> R.drawable.ic_tool_clipboard
+        "copy" -> R.drawable.ic_tool_copy
+        "cut" -> R.drawable.ic_tool_cut
+        "paste" -> R.drawable.ic_tool_paste
         "text_edit" -> R.drawable.ic_tool_edit
         "save_snippet" -> R.drawable.ic_tool_bookmark
         "voice" -> R.drawable.ic_tool_mic
