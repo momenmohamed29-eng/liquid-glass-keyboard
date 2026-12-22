@@ -15,7 +15,7 @@ data class KeyboardSuggestion(
 object SmartSuggestionEngine {
     /** Unicode-safe final word extraction shared by live completion and tests. */
     fun lastWordPrefix(textBeforeCursor: String): String =
-        Regex("""[\p{L}]+$""").find(textBeforeCursor.trimEnd())?.value.orEmpty()
+        Regex("""[\p{L}\p{N}._%+\'@-]+$""").find(textBeforeCursor.trimEnd())?.value.orEmpty()
 
     private val arabic = mapOf(
         "هاي" to listOf("إزيك؟", "عامل إيه؟", "أخبارك إيه؟"),
@@ -198,7 +198,7 @@ object SmartSuggestionEngine {
         val trimmed = textBeforeCursor.trimEnd()
         if (trimmed.isEmpty()) return emptyList()
         val isAfterSpace = textBeforeCursor.lastOrNull()?.isWhitespace() == true
-        val lastWord = Regex("[\\p{L}]+$").find(trimmed)?.value ?: return emptyList()
+        val lastWord = Regex("[\\p{L}\\p{N}._%+\'@-]+$").find(trimmed)?.value ?: return emptyList()
         val normalizedLastWord = KeyboardTextNormalizer.normalize(lastWord)
         if (normalizedLastWord.isEmpty()) return emptyList()
 
