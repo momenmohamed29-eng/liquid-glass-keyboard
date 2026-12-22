@@ -18,7 +18,24 @@ android {
         versionName = "2.1.0-mozera"
     }
 
+    // CI installs this persistent development key before Gradle runs.
+    // Use it explicitly so debug APK signatures stay identical between builds.
+    val stableDebugKeystore = file("${System.getProperty("user.home")}/.android/debug.keystore")
+    if (stableDebugKeystore.exists()) {
+        signingConfigs.create("stableCiDebug") {
+            storeFile = stableDebugKeystore
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        getByName("debug") {
+            if (stableDebugKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("stableCiDebug")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
