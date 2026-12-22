@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -137,6 +138,9 @@ class MainActivity : AppCompatActivity() {
         addSlider(appearance, "شفافية الزجاج في التطبيق ولوحة المفاتيح", KeyboardPrefs.getGlassOpacity(this), 0, 100, "%") {
             KeyboardPrefs.setGlassOpacity(this, it)
         }
+        appearance.addView(actionButton("معاينة الكيبورد مباشرة", "⌨") {
+            showKeyboardPreview()
+        })
         // Native background blur is requested by the IME window when supported.
         // Its availability is managed by Android at runtime; transparency remains user-adjustable here.
         appearance.addView(actionButton("نمط شكل المفاتيح", "◈") {
@@ -655,6 +659,34 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.setOnDismissListener { notifyKeyboardSettingsChanged() }
+        dialog.show()
+    }
+
+    private fun showKeyboardPreview() {
+        val previewInput = EditText(this).apply {
+            hint = "اكتب هنا لتجربة لوحة MOZERA..."
+            setTextColor(textPrimary)
+            setHintTextColor(textSecondary)
+            textSize = 17f
+            minLines = 3
+            maxLines = 5
+            gravity = Gravity.TOP or Gravity.START
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = cardBackground(18, false)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("معاينة لوحة المفاتيح")
+            .setView(previewInput)
+            .setPositiveButton("إغلاق", null)
+            .create()
+        dialog.setOnShowListener {
+            previewInput.requestFocus()
+            previewInput.post {
+                val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showSoftInput(previewInput, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         dialog.show()
     }
 
