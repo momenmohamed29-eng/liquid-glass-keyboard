@@ -179,12 +179,15 @@ object SmartSuggestionEngine {
             return matches.take(3).map { KeyboardSuggestion(it, lastWord.length) }
         }
 
-        if (dictionaryCandidates.isNotEmpty()) {
-            return dictionaryCandidates.take(3).map { KeyboardSuggestion(it, lastWord.length) }
+        // Candidate sources are not trusted to have pre-filtered their output.
+        // Always match the live prefix here so a full dictionary can be safely
+        // supplied by any provider (bundled, downloaded, or learned vocabulary).
+        val sourceWords = if (dictionaryCandidates.isNotEmpty()) {
+            dictionaryCandidates.asSequence()
+        } else {
+            (if (isArabic) arabicWords else englishWords).asSequence()
         }
-
-        val vocabulary = if (isArabic) arabicWords else englishWords
-        return vocabulary.asSequence()
+        return sourceWords
             .filter { normalize(it).startsWith(normalizedLastWord) && normalize(it) != normalizedLastWord }
             .distinctBy { normalize(it) }
             .take(3)
