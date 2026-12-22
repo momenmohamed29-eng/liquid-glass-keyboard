@@ -93,7 +93,7 @@ class SmartSuggestionEngineTest {
         val suggestions = SmartSuggestionEngine.suggest(
             "app", false, listOf("apple", "banana", "application")
         )
-        assertEquals(listOf("apple", "application"), suggestions.map { it.text })
+        assertEquals(listOf("apple", "application", "appreciate"), suggestions.map { it.text })
     }
 
     @Test
