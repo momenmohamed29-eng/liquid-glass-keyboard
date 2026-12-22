@@ -44,8 +44,28 @@ object KeyboardLanguages {
         listOf("ф", "і", "в", "а", "п", "р", "о", "л", "д", "ж", "є"),
         listOf("я", "ч", "с", "м", "и", "т", "ь", "б", "ю")
     )
+    private val persian = listOf(
+        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
+        listOf("ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک", "گ"),
+        listOf("ظ", "ط", "ز", "ر", "ذ", "د", "پ", "و")
+    )
+    private val urdu = listOf(
+        listOf("ٹ", "ث", "ئ", "ڑ", "ف", "غ", "ع", "ہ", "خ", "ح", "ج"),
+        listOf("ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک", "گ"),
+        listOf("ظ", "ط", "ز", "ر", "ذ", "د", "و")
+    )
+    private val hindi = listOf(
+        listOf("ौ", "ै", "ा", "ी", "ू", "ब", "ह", "ग", "द", "ज", "ड"),
+        listOf("ो", "े", "्", "ि", "ु", "प", "र", "क", "त", "च"),
+        listOf("ं", "म", "न", "व", "ल", "स", "य")
+    )
+    private val bengali = listOf(
+        listOf("ৌ", "ৈ", "া", "ী", "ূ", "ব", "হ", "গ", "দ", "জ"),
+        listOf("ো", "ে", "্", "ি", "ু", "প", "র", "ক", "ত", "চ"),
+        listOf("ং", "ম", "ন", "ল", "স", "য", "য়")
+    )
 
-    private fun ar(id: String, name: String, locale: String, western: Boolean = true) =
+    private fun ar(id: String, name: String, locale: String, western: Boolean = false) =
         KeyboardLanguage(id, name, locale, arabicRows, true, western)
 
     private fun latin(id: String, name: String, locale: String, rows: List<List<String>> = qwerty) =
@@ -75,15 +95,21 @@ object KeyboardLanguages {
         latin("en-GB", "English — UK", "en-GB"),
         latin("fr-FR", "Français", "fr-FR", azerty),
         latin("de-DE", "Deutsch", "de-DE", qwertz),
-        latin("es-ES", "Español", "es-ES"),
+        latin("es-ES", "Español — España", "es-ES"),
+        latin("es-MX", "Español — Latinoamérica", "es-MX"),
         latin("pt-BR", "Português — Brasil", "pt-BR"),
+        latin("pt-PT", "Português — Portugal", "pt-PT"),
         latin("it-IT", "Italiano", "it-IT"),
         latin("tr-TR", "Türkçe", "tr-TR"),
         latin("id-ID", "Bahasa Indonesia", "id-ID"),
         latin("nl-NL", "Nederlands", "nl-NL"),
         latin("pl-PL", "Polski", "pl-PL"),
         KeyboardLanguage("ru-RU", "Русский", "ru-RU", russian),
-        KeyboardLanguage("uk-UA", "Українська", "uk-UA", ukrainian)
+        KeyboardLanguage("uk-UA", "Українська", "uk-UA", ukrainian),
+        KeyboardLanguage("fa-IR", "فارسی", "fa-IR", persian, true),
+        KeyboardLanguage("ur-PK", "اردو", "ur-PK", urdu, true),
+        KeyboardLanguage("hi-IN", "हिन्दी", "hi-IN", hindi),
+        KeyboardLanguage("bn-BD", "বাংলা", "bn-BD", bengali)
     )
 
     fun find(id: String?): KeyboardLanguage =
