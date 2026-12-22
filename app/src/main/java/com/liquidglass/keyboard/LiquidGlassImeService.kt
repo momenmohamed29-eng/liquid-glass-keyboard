@@ -2311,6 +2311,8 @@ class LiquidGlassImeService : InputMethodService() {
         handler.removeCallbacks(deleteRunnable)
         activeTranslator?.close()
         activeTranslator = null
+        liveTranslationController?.close()
+        liveTranslationController = null
         stopInlineVoice(cancel = true)
         suggestionViews.clear()
         if (clipboardListenerRegistered) {
