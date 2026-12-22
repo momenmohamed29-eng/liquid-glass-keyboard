@@ -1392,7 +1392,7 @@ class LiquidGlassImeService : InputMethodService() {
         showToolbarMessage("تم حفظ النص في الحافظة الذكية")
     }
 
-    private fun captureClipboardTextHistory(showFeedback: Boolean = true, forceImageImport: Boolean = true) {
+    private fun captureClipboardTextHistory(showFeedback: Boolean = true, forceImageImport: Boolean = false) {
         if (!KeyboardPrefs.isSmartClipboardEnabled(this) || !isInputViewShown || isSensitiveEditor()) return
         val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return
         val firstItem = runCatching { clip.getItemAt(0) }.getOrNull()
