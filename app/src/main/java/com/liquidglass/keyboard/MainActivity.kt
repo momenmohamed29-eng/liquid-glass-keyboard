@@ -278,7 +278,7 @@ class MainActivity : AppCompatActivity() {
                     "الإنجليزية: " + if (enReady) "تم التنزيل" else "غير محمّلة"
                 )
                 AlertDialog.Builder(this).setTitle("حالة نماذج الترجمة")
-                    .setMessage(labels.joinToString("\\n"))
+                    .setMessage(labels.joinToString("\n"))
                     .setPositiveButton("تنزيل/تحديث") { _, _ -> downloadTranslationModels() }
                     .setNegativeButton("إغلاق", null)
                     .show()

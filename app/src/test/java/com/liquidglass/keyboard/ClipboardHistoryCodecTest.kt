@@ -23,6 +23,6 @@ class ClipboardHistoryCodecTest {
 
     @Test
     fun malformedTokensAreIgnored() {
-        assertEquals(listOf("valid"), ClipboardHistoryCodec.decode("dmFsaWQ.invalid."))
+        assertEquals(listOf("valid"), ClipboardHistoryCodec.decode("dmFsaWQ.!bad."))
     }
 }
