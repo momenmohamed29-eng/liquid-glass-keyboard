@@ -381,10 +381,6 @@ class LiquidGlassImeService : InputMethodService() {
             isEmojiPanelVisible = !isEmojiPanelVisible
             setInputView(onCreateInputView())
         }
-        val quickLanguageBtn = makeActionButton("🌐") {
-            if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") showLanguagePicker()
-            else switchPrimaryLanguage()
-        }
         bottomRow.layoutDirection = View.LAYOUT_DIRECTION_LTR
         bottomRow.addView(makeActionButton("‹") { switchPrimaryLanguage() }.apply {
             contentDescription = "تغيير اللغة — الاتجاه الأيسر"
@@ -841,7 +837,7 @@ class LiquidGlassImeService : InputMethodService() {
             "و" -> listOf("ؤ")
             "ي" -> listOf("ى", "ئ", "ی")
             "ه" -> listOf("ة", "ۀ")
-            "ك" -> listOf("ک")
+            "ك" -> listOf("ک", "گ")
             "ة" -> listOf("ه", "ۀ")
             "ء" -> listOf("أ", "ؤ", "ئ", "إ")
             "ب" -> listOf("پ", "ٻ")
@@ -855,7 +851,6 @@ class LiquidGlassImeService : InputMethodService() {
             "ع" -> listOf("غ")
             "ف" -> listOf("ڤ")
             "ق" -> listOf("ڨ")
-            "ك" -> listOf("گ")
             "ن" -> listOf("ں")
             "ح" -> listOf("خ")
             "ث" -> listOf("ذ")
@@ -878,16 +873,17 @@ class LiquidGlassImeService : InputMethodService() {
             setPadding(dp(5), dp(5), dp(5), dp(5))
             background = glassPanelDrawable(dp(14), true)
         }
+        lateinit var popup: PopupWindow
         alternatives.forEach { alternative ->
             choices.addView(makeActionButton(alternative) {
                 currentInputConnection?.commitText(alternative, 1)
-                (choices.parent as? PopupWindow)?.dismiss()
+                popup.dismiss()
             }, LinearLayout.LayoutParams(dp(42), dp(46)).apply {
                 leftMargin = dp(2)
                 rightMargin = dp(2)
             })
         }
-        val popup = PopupWindow(choices, dp((alternatives.size * 46).coerceAtMost(360)), dp(56), true).apply {
+        popup = PopupWindow(choices, dp((alternatives.size * 46).coerceAtMost(360)), dp(56), true).apply {
             isOutsideTouchable = true
             elevation = dp(10).toFloat()
         }
