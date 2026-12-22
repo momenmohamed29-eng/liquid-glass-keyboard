@@ -13,6 +13,10 @@ data class KeyboardSuggestion(
 )
 
 object SmartSuggestionEngine {
+    /** Unicode-safe final word extraction shared by live completion and tests. */
+    fun lastWordPrefix(textBeforeCursor: String): String =
+        Regex("""[\p{L}]+$""").find(textBeforeCursor.trimEnd())?.value.orEmpty()
+
     private val arabic = mapOf(
         "هاي" to listOf("إزيك؟", "عامل إيه؟", "أخبارك إيه؟"),
         "هلا" to listOf("أهلًا وسهلًا", "كيف حالك؟", "منور"),
