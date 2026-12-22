@@ -66,6 +66,27 @@ class SmartSuggestionEngineTest {
         assertTrue(SmartSuggestionEngine.offlineWords(false).isNotEmpty())
     }
 
+
+    @Test
+    fun arabicSuggestionsNormalizeHamzaAndAlifVariants() {
+        val suggestions = SmartSuggestionEngine.suggest("اه", true, listOf("أهلا", "إهداء"))
+        assertEquals(listOf("أهلا", "إهداء"), suggestions.map { it.text })
+    }
+
+    @Test
+    fun offlineFallbackStillWorksWhenDictionaryProviderReturnsUnmatchedWords() {
+        val suggestions = SmartSuggestionEngine.suggest("key", false, listOf("كتاب", "قلم"))
+        assertTrue(suggestions.any { it.text == "keyboard" })
+    }
+
+    @Test
+    fun dictionaryCandidatesAreFilteredByTheTypedPrefix() {
+        val suggestions = SmartSuggestionEngine.suggest(
+            "app", false, listOf("apple", "banana", "application")
+        )
+        assertEquals(listOf("apple", "application"), suggestions.map { it.text })
+    }
+
     @Test
     fun offlineFallbackProducesArabicAndEnglishCompletions() {
         val english = SmartSuggestionEngine.suggest(
