@@ -963,7 +963,7 @@ class LiquidGlassImeService : InputMethodService() {
             Character.isLetter(it) && Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC
         }
         val latinLetters = source.count {
-            Character.isLetter(it) && Character.UnicodeScript.of(it) == Character.UnicodeScript.LATIN
+            Character.isLetter(it) && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN
         }
         val sourceIsArabic = when {
             arabicLetters > latinLetters -> true
