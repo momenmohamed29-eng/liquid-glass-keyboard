@@ -438,7 +438,7 @@ class MainActivity : AppCompatActivity() {
             addPreviewKeyRow(rowsHost, (0..9).map { if (KeyboardPrefs.isArabicDigits(this)) "٠١٢٣٤٥٦٧٨٩"[it].toString() else it.toString() }, keyHeight, tint)
         }
         language.rows.forEachIndexed { index, row ->
-            addPreviewKeyRow(rowsHost, KeyboardLanguages.visualKeysForDisplay(language, index, row), keyHeight, tint)
+            addPreviewKeyRow(rowsHost, KeyboardLanguages.visualKeysForDisplay(language, index, row), keyHeight, tint, index == 2)
         }
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -446,7 +446,6 @@ class MainActivity : AppCompatActivity() {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
         val bottomKeys = listOf(
-            Triple("⌫", 1.35f, "backspace"),
             Triple("?١٢٣", 1.35f, "symbols"),
             Triple("☻", 1f, "emoji"),
             Triple("🌐", 1f, "language"),
@@ -477,15 +476,6 @@ class MainActivity : AppCompatActivity() {
                 isClickable = true
                 setOnClickListener {
                     when (action) {
-                        "backspace" -> {
-                            val current = livePreviewText?.text?.toString().orEmpty()
-                            if (livePreviewHasInput && current.isNotEmpty()) {
-                                val next = current.dropLast(1)
-                                livePreviewHasInput = next.isNotEmpty()
-                                livePreviewText?.text = if (livePreviewHasInput) next
-                                    else "اضغط على المفاتيح لتجربة شكل الكتابة هنا"
-                            }
-                        }
                         "space" -> appendPreviewInput(" ")
                         "comma" -> appendPreviewInput(if (language.isArabic) "،" else ",")
                         "period" -> appendPreviewInput(".")
@@ -510,7 +500,13 @@ class MainActivity : AppCompatActivity() {
         rowsHost.addView(bottom)
     }
 
-    private fun addPreviewKeyRow(parent: LinearLayout, keys: List<String>, height: Int, tint: Int) {
+    private fun addPreviewKeyRow(
+        parent: LinearLayout,
+        keys: List<String>,
+        height: Int,
+        tint: Int,
+        showDelete: Boolean = false
+    ) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -533,6 +529,29 @@ class MainActivity : AppCompatActivity() {
             }
             row.addView(key, LinearLayout.LayoutParams(0, height, 1f).apply {
                 setMargins(dp(1), dp(2), dp(1), dp(2))
+            })
+        }
+        if (showDelete) {
+            val delete = TextView(this).apply {
+                text = "⌫"
+                gravity = Gravity.CENTER
+                textSize = 15f
+                setTextColor(textPrimary)
+                background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 10, true)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(tint)
+                isClickable = true
+                setOnClickListener {
+                    val current = livePreviewText?.text?.toString().orEmpty()
+                    if (livePreviewHasInput && current.isNotEmpty()) {
+                        val next = current.dropLast(1)
+                        livePreviewHasInput = next.isNotEmpty()
+                        livePreviewText?.text = if (livePreviewHasInput) next
+                            else "اضغط على المفاتيح لتجربة شكل الكتابة هنا"
+                    }
+                }
+            }
+            row.addView(delete, LinearLayout.LayoutParams(0, height, 1.35f).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }
         parent.addView(row, fullWidth())
