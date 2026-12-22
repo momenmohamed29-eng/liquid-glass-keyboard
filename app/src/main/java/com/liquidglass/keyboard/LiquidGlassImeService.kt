@@ -83,8 +83,7 @@ class LiquidGlassImeService : InputMethodService() {
     )
 
     override fun onCreateInputView(): View {
-        val prefs = getSharedPreferences("liquid_glass_prefs", MODE_PRIVATE)
-        val alpha = (prefs.getFloat("glass_alpha", 0.72f).coerceIn(0.25f, 1.0f) * 255).toInt()
+        val alpha = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 140)
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
         val root = LinearLayout(this).apply {
@@ -140,6 +139,34 @@ class LiquidGlassImeService : InputMethodService() {
             isSymbolsLayout -> symbolRows
             isArabicLayout -> arabicRows
             else -> qwertyRows
+        }
+
+        // Apply numeric-row and Arabic-digit preferences to the live keyboard.
+        if (!isSymbolsLayout && KeyboardPrefs.isShowNumRow(this)) {
+            val numberRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(keyHeightDp)
+                ).apply {
+                    topMargin = dp(3)
+                    bottomMargin = dp(3)
+                }
+            }
+            val westernDigits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+            val arabicDigits = listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠")
+            val digits = if (isArabicLayout && KeyboardPrefs.isArabicDigits(this)) {
+                arabicDigits
+            } else {
+                westernDigits
+            }
+            digits.forEach { digit ->
+                numberRow.addView(makeKeyButton(digit) {
+                    currentInputConnection?.commitText(digit, 1)
+                }, weightedKey(1f))
+            }
+            keysContainer.addView(numberRow)
         }
 
         activeRows.forEachIndexed { rowIndex, row ->
