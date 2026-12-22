@@ -24,8 +24,8 @@ internal object PersonalLexiconStore {
     private val lock = Any()
     @Volatile private var cached: MutableMap<String, PersonalEntry>? = null
 
-    fun learnCompletedToken(context: Context, token: String, allowPersonalData: Boolean) {
-        val kind = PersonalLexiconPolicy.classify(token, allowPersonalData) ?: return
+    fun learnCompletedToken(context: Context, token: String, allowPersonalData: Boolean, allowWords: Boolean = true) {
+        val kind = PersonalLexiconPolicy.classify(token, allowPersonalData, allowWords) ?: return
         synchronized(lock) {
             val entries = load(context)
             val key = token.trim()
