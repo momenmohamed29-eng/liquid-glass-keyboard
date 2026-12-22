@@ -185,6 +185,7 @@ class LiquidGlassImeService : InputMethodService() {
     override fun onCreateInputView(): View {
         suggestionViews.clear()
         lastRenderedSuggestions = emptyList()
+        applyPreferredRefreshRate()
         val alpha = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 140)
         // Never blur or dim the IME window's backdrop: that affects the host app
         // and can make the entire screen unreadable. MOZERA uses local glass
@@ -2198,6 +2199,16 @@ class LiquidGlassImeService : InputMethodService() {
         } catch (_: Exception) {
         }
         super.onDestroy()
+    }
+
+    private fun applyPreferredRefreshRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val requestedRate = KeyboardPrefs.getPreferredRefreshRate(this)
+        val imeWindow = getWindow()?.window ?: return
+        val params = imeWindow.attributes
+        // This is a compositor preference hint, not a promise of rendered FPS.
+        params.preferredRefreshRate = requestedRate.toFloat()
+        imeWindow.attributes = params
     }
 
     private fun dp(value: Int): Int =
