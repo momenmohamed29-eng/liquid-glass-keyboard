@@ -81,32 +81,99 @@ object SmartSuggestionEngine {
      * priority; otherwise suggestions are based on the final word. The returned
      * replacement length ensures the IME replaces exactly the text that matched.
      */
+    // Expanded offline starter lexicons. A separately licensed frequency pack is
+    // still needed for full-scale vocabulary coverage and ranking.
+    private val arabicWords = """
+        الله الحمد صباح مساء الخير النور الفل الورد عامل إزيك أخبارك تمام كويس جميل حلو شكرا شكرًا
+        متشكر العفو معلش آسف ممكن سمحت حاضر أكيد طبعا خلاص إن شاء الله بإذن الله ربنا يكرمك يخليك
+        يوفقك يسهل يبارك يفرحك معاك معايا أنا انت أنت انتي إنتي احنا إحنا هو هي هما هم ده دي دول
+        اللي النهارده بكرة امبارح دلوقتي حالا بعدين قريب بعيد فوق تحت هنا هناك في على من إلى عن مع
+        عند بعد قبل بين كل بعض حاجة حاجات موضوع كلام كلمة رسالة سؤال إجابة رد وقت يوم أسبوع شهر سنة
+        ساعة دقيقة شغل دراسة مدرسة جامعة كتاب درس امتحان مذاكرة مشروع فكرة مشكلة حل مساعدة خدمة بيت
+        منزل أوضة غرفة باب شارع طريق مكان عربية موبايل تليفون كمبيوتر تطبيق برنامج فلوس سعر حساب شراء
+        بيع جديد قديم كبير صغير طويل قصير سريع بطيء سهل صعب مهم ضروري عايز عاوز محتاج محتاجة نقدر
+        اقدر تقدر يقدر نعمل اعمل تعمل يعمل نشوف اشوف أقول اقول تقول يقول تعرف اعرف تعرفي يعرف نعرف
+        فهمت فاهم فاهمة مش عارف عارف ليه ازاي إزاي امتى إمتى فين أين مين ماذا ايه إيه هل ولا أو و لكن
+        عشان علشان لأن جدا جدًا قوي أوي شوية كتير قليل كفاية زيادة أفضل احسن أحسن أحلى أجمل ممتاز
+        رائع تساعدني تشرحلي توضحلي تقولي تبعتلي تكلمني ترد ابعت ابعتلي مناسب فاضي عندك وقت نتكلم
+        نبدأ نخلص نكمل نراجع نجرب صباح الخير مساء الخير تصبح على خير يوم سعيد يوم جميل بالتوفيق مبروك
+        ألف مبروك كل سنة وانت طيب عيد سعيد رمضان كريم جمعة مباركة أحب بحب بحبك بحترم سعيد مبسوط زعلان
+        تعبان فرحان قلقان متضايق مستني منتظر جاهز الحمد لله شكرا ليك شكرا جدا ولا يهمك حصل خير
+    """.trimIndent().split(Regex("\\s+")).distinct()
+
+    private val englishWords = """
+        hello hi thanks thank please sorry welcome morning evening night today tomorrow yesterday
+        good great amazing awesome nice happy better best beautiful wonderful congratulations appreciate
+        understand definitely probably actually exactly hopefully interesting together friend family
+        home school university study learn read write type message question answer help support problem
+        solution idea project application keyboard phone computer settings language Arabic English words
+        suggestions prediction dictionary emoji favorite recent love like enjoy need want make find tell
+        ask explain show send call talk speak meet start finish continue check review test build create
+        update improve change fix working ready available important possible simple easy difficult fast
+        slow large small free open source license privacy offline online local personal user data secure
+        safe again morning afternoon evening thank you good morning good evening good night how are you
+        what do you think can you help could you please I think I know I understand I will check see you
+        soon later tomorrow have a nice day take care no problem sounds good that's great all right
+        of course because definitely exactly interesting probably actually amazing wonderful appreciate
+    """.trimIndent().split(Regex("\\s+")).distinct()
+
+    private val arabicNextWords = mapOf(
+        "صباح" to listOf("الخير", "النور", "الفل"),
+        "مساء" to listOf("الخير", "النور", "الفل"),
+        "الحمد" to listOf("لله", "لله دائمًا", "لله على كل حال"),
+        "إن" to listOf("شاء الله", "شاء الله خير", "شاء الله قريب"),
+        "شكرا" to listOf("ليك", "جزيلا", "جدا"),
+        "ربنا" to listOf("يكرمك", "يخليك", "يوفقك"),
+        "عامل" to listOf("إيه؟", "إيه النهارده؟", "إيه؟"),
+        "أخبارك" to listOf("إيه؟", "إيه النهارده؟", "إيه معاك؟"),
+        "ممكن" to listOf("تساعدني؟", "توضحلي؟", "أسألك سؤال؟"),
+        "لو" to listOf("سمحت", "ممكن", "تقدر")
+    )
+    private val englishNextWords = mapOf(
+        "good" to listOf("morning", "afternoon", "evening"),
+        "thank" to listOf("you", "you so much", "you very much"),
+        "see" to listOf("you soon", "you later", "you tomorrow"),
+        "how" to listOf("are you?", "can I help?", "does that sound?"),
+        "i" to listOf("think so", "understand", "will check"),
+        "can" to listOf("you help me?", "we talk?", "you explain?"),
+        "please" to listOf("let me know", "help me", "check this"),
+        "have" to listOf("a nice day", "a good one", "a great weekend")
+    )
+
     fun suggest(textBeforeCursor: String, isArabic: Boolean): List<KeyboardSuggestion> {
-        val suffix = Regex("[\\p{L}]+(?:\\s+[\\p{L}]+)?$")
-            .find(textBeforeCursor.trimEnd())
-            ?.value
-            ?: return emptyList()
+        val trimmed = textBeforeCursor.trimEnd()
+        if (trimmed.isEmpty()) return emptyList()
+        val isAfterSpace = textBeforeCursor.lastOrNull()?.isWhitespace() == true
+        val lastWord = Regex("[\\p{L}]+$").find(trimmed)?.value ?: return emptyList()
+        val normalizedLastWord = normalize(lastWord)
+        if (normalizedLastWord.isEmpty()) return emptyList()
 
-        val normalized = normalize(suffix)
-        if (normalized.isEmpty()) return emptyList()
+        // A trailing separator means the user finished the previous word:
+        // show next-word predictions and insert them without deleting that word.
+        if (isAfterSpace) {
+            val next = if (isArabic) arabicNextWords[normalizedLastWord]
+                else englishNextWords[normalizedLastWord]
+            return next.orEmpty().take(3).map { KeyboardSuggestion(it, 0) }
+        }
 
+        val suffix = Regex("[\\p{L}]+(?:\\s+[\\p{L}]+)?$").find(trimmed)?.value ?: lastWord
         val phraseDictionary = if (isArabic) arabicPhrases else englishPhrases
-        phraseDictionary[normalized]?.let { phrases ->
+        phraseDictionary[normalize(suffix)]?.let { phrases ->
             return phrases.take(3).map { KeyboardSuggestion(it, suffix.length) }
         }
 
-        val lastWord = suffix.trim().split(Regex("\\s+")).last().let(::normalize)
-        if (lastWord.isEmpty()) return emptyList()
-
         val dictionary = if (isArabic) arabic else english
-        dictionary[lastWord]?.let { matches ->
+        dictionary[normalizedLastWord]?.let { matches ->
             return matches.take(3).map { KeyboardSuggestion(it, lastWord.length) }
         }
 
-        val candidates = (if (isArabic) arabicCompletions else englishCompletions)
-            .filter { it.startsWith(lastWord, ignoreCase = true) }
+        val vocabulary = if (isArabic) arabicWords else englishWords
+        return vocabulary.asSequence()
+            .filter { normalize(it).startsWith(normalizedLastWord) && normalize(it) != normalizedLastWord }
+            .distinctBy { normalize(it) }
             .take(3)
-        return candidates.map { KeyboardSuggestion(it, lastWord.length) }
+            .map { KeyboardSuggestion(it, lastWord.length) }
+            .toList()
     }
 
     private fun normalize(value: String): String = value.trim()
