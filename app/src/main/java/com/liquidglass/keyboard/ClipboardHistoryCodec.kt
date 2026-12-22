@@ -17,10 +17,17 @@ object ClipboardHistoryCodec {
     fun decode(value: String): List<String> {
         if (value.isBlank()) return emptyList()
         return value.split('.').mapNotNull { token ->
-            if (token.isBlank()) null
-            else runCatching {
-                String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8)
-            }.getOrNull()
+            // Reject non-URL-safe Base64 characters before decoding. Some decoder
+            // implementations can otherwise accept malformed input unexpectedly.
+            if (token.isBlank() || token.any { char ->
+                    !(char in 'A'..'Z' || char in 'a'..'z' || char in '0'..'9' || char == '-' || char == '_')
+                }) {
+                null
+            } else {
+                runCatching {
+                    String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8)
+                }.getOrNull()
+            }
         }.filter { it.isNotBlank() }
     }
 }
