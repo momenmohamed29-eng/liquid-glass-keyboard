@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private var livePreviewPanel: LinearLayout? = null
     private var livePreviewRows: LinearLayout? = null
     private var livePreviewText: TextView? = null
+    private var livePreviewLanguageId: String? = null
     companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742; private const val REQUEST_MIC_SETTINGS = 743 }
     private val ink = Color.rgb(39, 21, 34)
     private val textPrimary = Color.rgb(245, 248, 255)
@@ -379,6 +380,7 @@ class MainActivity : AppCompatActivity() {
             livePreviewPanel = null
             livePreviewRows = null
             livePreviewText = null
+            livePreviewLanguageId = null
             return
         }
         val panel = LinearLayout(this).apply {
@@ -410,6 +412,7 @@ class MainActivity : AppCompatActivity() {
         }
         panel.addView(sample, fullWidth().apply { bottomMargin = dp(8) })
         livePreviewText = sample
+        livePreviewLanguageId = KeyboardPrefs.getLanguageId(this)
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         panel.addView(rows, fullWidth())
         livePreviewPanel = panel
@@ -424,7 +427,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshLiveKeyboardPreview() {
         val rowsHost = livePreviewRows ?: return
         rowsHost.removeAllViews()
-        val language = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
+        val language = KeyboardLanguages.find(livePreviewLanguageId ?: KeyboardPrefs.getLanguageId(this))
         val keyHeight = (KeyboardPrefs.getKeyHeightDp(this) * 0.58f).toInt().coerceIn(27, 43)
         val opacity = KeyboardPrefs.getGlassOpacity(this)
         val tint = Color.argb((opacity * 1.65f).toInt().coerceIn(28, 165), 230, 226, 238)
@@ -436,18 +439,30 @@ class MainActivity : AppCompatActivity() {
         }
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
-        listOf("⌫", "?123", "🌐", "space", "↵").forEachIndexed { index, label ->
-            val weight = if (index == 3) 2.5f else 1f
+        val bottomKeys = listOf(
+            Triple("?١٢٣", 1.35f, "symbols"),
+            Triple("☻", 1f, "emoji"),
+            Triple("🌐", 1f, "language"),
+            Triple(
+                if (KeyboardPrefs.getSpacebarContent(this) == "hidden") "‹   ›"
+                else if (language.isArabic) "‹  مسافة  ›" else "‹  Space  ›",
+                3.2f,
+                "space"
+            ),
+            Triple(if (language.isArabic) "،" else ",", 0.85f, "comma"),
+            Triple(".", 0.85f, "period"),
+            Triple("↵", 1.2f, "enter")
+        )
+        bottomKeys.forEach { (label, weight, action) ->
             val key = TextView(this).apply {
-                text = when (index) {
-                    3 -> language.name
-                    1 -> "?123"
-                    else -> label
-                }
+                text = if (action == "language") {
+                    if (language.isArabic) "EN" else "ع"
+                } else label
                 gravity = Gravity.CENTER
-                textSize = if (index == 3) 9f else 12f
+                textSize = if (action == "space") 10f else 12f
                 setTextColor(textPrimary)
                 background = GlassMaterial.surfaceStateDrawable(
                     this@MainActivity,
@@ -457,23 +472,26 @@ class MainActivity : AppCompatActivity() {
                 backgroundTintList = android.content.res.ColorStateList.valueOf(tint)
                 isClickable = true
                 setOnClickListener {
-                    when (index) {
-                        0 -> {
-                            val current = livePreviewText?.text?.toString().orEmpty()
-                            if (current.isNotEmpty()) livePreviewText?.text = current.dropLast(1)
+                    when (action) {
+                        "space" -> appendPreviewInput(" ")
+                        "comma" -> appendPreviewInput(if (language.isArabic) "،" else ",")
+                        "period" -> appendPreviewInput(".")
+                        "enter" -> appendPreviewInput("\n")
+                        "emoji" -> appendPreviewInput("🙂")
+                        "language" -> {
+                            livePreviewLanguageId = if (language.isArabic) "en-US" else "ar-EG"
+                            refreshLiveKeyboardPreview()
                         }
-                        3 -> appendPreviewInput(" ")
-                        4 -> appendPreviewInput("\n")
-                        else -> android.widget.Toast.makeText(
+                        "symbols" -> android.widget.Toast.makeText(
                             this@MainActivity,
-                            "ده تحكم تجريبي داخل المعاينة فقط.",
+                            "صفحة الرموز غير مفعّلة داخل المعاينة التجريبية.",
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }
                 }
             }
             bottom.addView(key, LinearLayout.LayoutParams(0, keyHeight, weight).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
+                setMargins(dp(1), dp(2), dp(1), dp(2))
             })
         }
         rowsHost.addView(bottom)
