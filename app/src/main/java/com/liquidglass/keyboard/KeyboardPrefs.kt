@@ -103,13 +103,13 @@ object KeyboardPrefs {
     val allToolbarActions = listOf("clipboard", "copy", "cut", "paste", "translate", "emoji", "text_edit", "save_snippet", "voice", "settings")
 
     fun getToolbarActions(context: Context): List<String> {
-        val saved = prefs(context).getString(KEY_TOOLBAR_ACTIONS, null) ?: return defaultToolbarActions
-        val valid = saved.split(",").filter { it in allToolbarActions }.distinct()
-        return valid
+        val saved = prefs(context).getString(KEY_TOOLBAR_ACTIONS, null)
+        return ToolbarActionPolicy.sanitize(saved, allToolbarActions, defaultToolbarActions)
     }
 
     fun setToolbarActions(context: Context, actions: List<String>) {
-        val valid = actions.filter { it in allToolbarActions }.distinct()
+        val raw = actions.joinToString(",")
+        val valid = ToolbarActionPolicy.sanitize(raw, allToolbarActions, defaultToolbarActions)
         prefs(context).edit().putString(KEY_TOOLBAR_ACTIONS, valid.joinToString(",")).apply()
     }
 
