@@ -170,9 +170,6 @@ class MainActivity : AppCompatActivity() {
         appearance.addView(settingSwitch("اهتزاز خفيف عند الضغط", KeyboardPrefs.isHapticEnabled(this)) {
             KeyboardPrefs.setHapticEnabled(this, it)
         })
-        appearance.addView(settingSwitch("تقليل الحركة والمؤثرات البصرية", KeyboardPrefs.isReducedMotionEnabled(this)) {
-            KeyboardPrefs.setReducedMotionEnabled(this, it)
-        })
         root.addView(appearance)
 
         val tools = section("شريط الأدوات والاقتراحات", "اختيار الأدوات التي تظهر أعلى لوحة المفاتيح")
