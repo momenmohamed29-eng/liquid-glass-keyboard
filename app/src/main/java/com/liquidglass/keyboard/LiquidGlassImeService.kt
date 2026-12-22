@@ -135,6 +135,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var voiceTranscript = ""
     private var voiceStatus = "جاهز للاستماع"
     private var voiceHasComposingText = false
+    private var voiceStopRequested = false
     private var voiceInputConnection: InputConnection? = null
     private var voiceStatusView: TextView? = null
     private var voiceTranscriptView: TextView? = null
@@ -1786,6 +1787,7 @@ class LiquidGlassImeService : InputMethodService() {
         voiceRecognizer?.destroy()
         voiceInputConnection = connection
         voiceHasComposingText = false
+        voiceStopRequested = false
         voiceTranscript = ""
         voiceIsListening = true
         voiceRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
@@ -1801,6 +1803,7 @@ class LiquidGlassImeService : InputMethodService() {
                 }
                 override fun onError(error: Int) {
                     voiceIsListening = false
+                    voiceStopRequested = false
                     if (voiceHasComposingText) voiceInputConnection?.finishComposingText()
                     voiceHasComposingText = false
                     voiceInputConnection = null
@@ -1810,6 +1813,7 @@ class LiquidGlassImeService : InputMethodService() {
                 }
                 override fun onResults(results: Bundle?) {
                     voiceIsListening = false
+                    voiceStopRequested = false
                     val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull().orEmpty().trim()
                     if (finalText.isNotEmpty()) {
@@ -1856,20 +1860,23 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun stopInlineVoice(cancel: Boolean) {
-        if (voiceIsListening) {
-            if (cancel) voiceRecognizer?.cancel() else voiceRecognizer?.stopListening()
-        }
-        voiceIsListening = false
         if (cancel) {
+            if (voiceIsListening) voiceRecognizer?.cancel()
             if (voiceHasComposingText) voiceInputConnection?.setComposingText("", 1)
+            voiceIsListening = false
+            voiceStopRequested = false
             voiceHasComposingText = false
             voiceInputConnection = null
             voiceRecognizer?.destroy()
             voiceRecognizer = null
-        } else {
-            voiceInputConnection?.finishComposingText()
-            voiceHasComposingText = false
-            voiceInputConnection = null
+            return
+        }
+        if (voiceIsListening && !voiceStopRequested) {
+            // Keep the composing region alive until the recognizer returns its
+            // final result; otherwise the final phrase would be inserted twice.
+            voiceStopRequested = true
+            voiceRecognizer?.stopListening()
+            showToolbarMessage("جاري إنهاء الإملاء…")
         }
     }
 
