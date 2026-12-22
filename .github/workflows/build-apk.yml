@@ -2,11 +2,11 @@ name: Build Debug APK
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   push:
-    branches: [ main, dev/keyboard-foundation ]
+    branches: [ dev/keyboard-foundation ]
   workflow_dispatch:
 
 jobs:
