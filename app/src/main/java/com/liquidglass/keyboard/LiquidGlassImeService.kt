@@ -197,7 +197,7 @@ class LiquidGlassImeService : InputMethodService() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
             setPadding(dp(6), dp(6), dp(6), dp(8))
-            background = glassKeyboardSurface(alpha)
+            background = glassKeyboardSurface()
             elevation = dp(8).toFloat()
         }
 
@@ -205,8 +205,9 @@ class LiquidGlassImeService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(5), dp(5), dp(5), dp(5))
-            background = glassPanelDrawable(dp(18), true)
-            elevation = dp(5).toFloat()
+            // Toolbar and keys share one continuous glass body.
+            background = ColorDrawable(Color.TRANSPARENT)
+            elevation = 0f
         }
         val quickButton = makeIconActionButton(R.drawable.ic_tool_sparkle, "الأدوات السريعة") {
             isQuickSettingsVisible = !isQuickSettingsVisible
@@ -1858,20 +1859,20 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val radius = dp(radiusDp).toFloat()
         val baseColors = when {
-            pressed -> intArrayOf(0x88FFFFFF.toInt(), 0x55FFFFFF, 0x33FFFFFF)
-            utility -> intArrayOf(0x38FFFFFF, 0x24FFFFFF, 0x12FFFFFF)
-            else -> intArrayOf(0x28FFFFFF, 0x18FFFFFF, 0x0EFFFFFF)
+            pressed -> intArrayOf(glassColor(0x88FFFFFF), glassColor(0x55FFFFFF), glassColor(0x33FFFFFF))
+            utility -> intArrayOf(glassColor(0x38FFFFFF), glassColor(0x24FFFFFF), glassColor(0x12FFFFFF))
+            else -> intArrayOf(glassColor(0x28FFFFFF), glassColor(0x18FFFFFF), glassColor(0x0EFFFFFF))
         }
         val base = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, baseColors).apply {
             cornerRadius = radius
-            setStroke(dp(1), if (pressed) 0xEEFFFFFF.toInt() else if (utility) 0x77FFFFFF else 0x55FFFFFF)
+            setStroke(dp(1), glassColor(if (pressed) 0xEEFFFFFF.toInt() else if (utility) 0x77FFFFFF else 0x55FFFFFF))
         }
         val reflection = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                if (pressed) 0x66FFFFFF.toInt() else 0x55FFFFFF.toInt(),
-                0x18FFFFFF.toInt(),
-                0x00FFFFFF.toInt()
+                glassColor(if (pressed) 0x66FFFFFF.toInt() else 0x55FFFFFF.toInt()),
+                glassColor(0x18FFFFFF),
+                glassColor(0x00FFFFFF)
             )
         ).apply {
             cornerRadius = radius
@@ -1879,34 +1880,38 @@ class LiquidGlassImeService : InputMethodService() {
         val rim = GradientDrawable().apply {
             cornerRadius = radius
             setColor(Color.TRANSPARENT)
-            setStroke(dp(1), if (utility) 0x77FFFFFF else 0x55FFFFFF)
+            setStroke(dp(1), glassColor(if (utility) 0x77FFFFFF else 0x55FFFFFF))
         }
         return LayerDrawable(arrayOf(base, reflection, rim))
     }
 
-    private fun glassKeyboardSurface(opacity: Int): LayerDrawable {
-        val top = Color.argb((48 - opacity / 5).coerceIn(24, 48), 255, 255, 255)
-        val middle = Color.argb((30 - opacity / 6).coerceIn(14, 30), 255, 255, 255)
-        val bottom = Color.argb((22 - opacity / 7).coerceIn(10, 22), 255, 255, 255)
+    private fun glassColor(color: Int): Int {
+        val transparency = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 100)
+        val multiplier = 1.55f - (transparency / 100f)
+        val alpha = (Color.alpha(color) * multiplier).toInt().coerceIn(0, 255)
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    private fun glassKeyboardSurface(): LayerDrawable {
         val radii = floatArrayOf(
             dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(),
             dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat()
         )
         val base = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(top, middle, bottom)
+            intArrayOf(glassColor(0x48FFFFFF), glassColor(0x30FFFFFF), glassColor(0x20FFFFFF))
         ).apply {
             cornerRadii = radii
-            setStroke(dp(1), 0x88FFFFFF.toInt())
+            setStroke(dp(1), glassColor(0x88FFFFFF))
         }
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x30FFFFFF, 0x0CFFFFFF, 0x00FFFFFF)
+            intArrayOf(glassColor(0x30FFFFFF), glassColor(0x0CFFFFFF), glassColor(0x00FFFFFF))
         ).apply { cornerRadii = radii }
         val rim = GradientDrawable().apply {
             cornerRadii = radii
             setColor(Color.TRANSPARENT)
-            setStroke(dp(1), 0x24FFFFFF)
+            setStroke(dp(1), glassColor(0x24FFFFFF))
         }
         return LayerDrawable(arrayOf(base, sheen, rim))
     }
@@ -1916,22 +1921,22 @@ class LiquidGlassImeService : InputMethodService() {
         val base = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                if (accent) 0x38FFFFFF else 0x2AFFFFFF,
-                if (accent) 0x24FFFFFF else 0x18FFFFFF,
-                0x10FFFFFF
+                glassColor(if (accent) 0x38FFFFFF else 0x2AFFFFFF),
+                glassColor(if (accent) 0x24FFFFFF else 0x18FFFFFF),
+                glassColor(0x10FFFFFF)
             )
         ).apply {
             cornerRadius = radius
-            setStroke(dp(1), if (accent) 0x88FFFFFF.toInt() else 0x66FFFFFF.toInt())
+            setStroke(dp(1), glassColor(if (accent) 0x88FFFFFF.toInt() else 0x66FFFFFF.toInt()))
         }
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x44FFFFFF, 0x10FFFFFF, 0x00FFFFFF)
+            intArrayOf(glassColor(0x44FFFFFF), glassColor(0x10FFFFFF), glassColor(0x00FFFFFF))
         ).apply { cornerRadius = radius }
         val outline = GradientDrawable().apply {
             cornerRadius = radius
             setColor(Color.TRANSPARENT)
-            setStroke(dp(1), 0x33FFFFFF)
+            setStroke(dp(1), glassColor(0x33FFFFFF))
         }
         return LayerDrawable(arrayOf(base, sheen, outline))
     }
@@ -2239,19 +2244,19 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     /**
-     * Uses Android's native blur-behind only for the IME window bounds.
-     * The host app outside the keyboard window is never targeted. Older
-     * Android versions keep the translucent layered-glass fallback.
+     * Requests Android native background blur on the translucent IME surface.
+     * Do not use BLUR_BEHIND: that blurs the underlying app screen, not just
+     * the keyboard's glass material. The OS/OEM can disable blur at runtime.
      */
     private fun applyGlassWindowEffect() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val imeWindow = getWindow()?.window ?: return
         runCatching {
-            imeWindow.setDimAmount(0f)
-            imeWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            imeWindow.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             imeWindow.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            imeWindow.setBackgroundBlurRadius(dp(22))
+            val blurAvailable = windowManager.isCrossWindowBlurEnabled
+            imeWindow.setBackgroundBlurRadius(if (blurAvailable) dp(42) else 0)
+            imeWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            imeWindow.setDimAmount(0f)
         }
     }
 
