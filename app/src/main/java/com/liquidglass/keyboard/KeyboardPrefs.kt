@@ -17,6 +17,7 @@ object KeyboardPrefs {
     private const val KEY_KEYBOARD_STYLE = "keyboard_style"
     private const val KEY_TOOLBAR_ACTIONS = "toolbar_actions"
     private const val KEY_TOOLBAR_VISIBLE_COUNT = "toolbar_visible_count"
+    private const val KEY_SPACEBAR_CONTENT = "spacebar_content"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -72,6 +73,16 @@ object KeyboardPrefs {
 
     fun setLanguageButtonAction(context: Context, action: String) {
         prefs(context).edit().putString(KEY_LANGUAGE_BUTTON_ACTION, if (action == "picker") "picker" else "switch").apply()
+    }
+
+    // Spacebar can show the active language, a future brand mark, or stay visually blank.
+    fun getSpacebarContent(context: Context): String =
+        prefs(context).getString(KEY_SPACEBAR_CONTENT, "language")
+            ?.takeIf { it in setOf("language", "brand", "hidden") } ?: "language"
+
+    fun setSpacebarContent(context: Context, mode: String) {
+        val safeMode = if (mode in setOf("language", "brand", "hidden")) mode else "language"
+        prefs(context).edit().putString(KEY_SPACEBAR_CONTENT, safeMode).apply()
     }
 
     fun isSpaceSwipeLanguageEnabled(context: Context): Boolean =
