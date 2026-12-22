@@ -1150,7 +1150,10 @@ class LiquidGlassImeService : InputMethodService() {
                 translationSourceText = if (translationSourceWasSelection) selected else ""
                 translationDraft = translationSourceText
                 translationSourceLanguage = "auto"
-                translationTargetLanguage = if (currentLanguage.isArabic) "en" else "ar"
+                val savedTarget = KeyboardPrefs.getTranslationTarget(this)
+                translationTargetLanguage = if (savedTarget == "auto") {
+                    if (currentLanguage.isArabic) "en" else "ar"
+                } else savedTarget
                 translationReplaceLength = 0
                 translationResult = null
                 isQuickSettingsVisible = false
