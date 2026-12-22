@@ -104,7 +104,7 @@ class LiquidGlassImeService : InputMethodService() {
         // Snapshot the existing primary clip on every keyboard open. The
         // capture method enforces the explicit Smart Clipboard opt-in and
         // refuses sensitive editor fields; the listener alone only sees future changes.
-        captureClipboardTextHistory(showFeedback = false)
+        captureClipboardTextHistory(showFeedback = false, forceImageImport = false)
         if (pendingVoiceStart && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             pendingVoiceStart = false
             isVoicePanelVisible = false
@@ -1392,7 +1392,7 @@ class LiquidGlassImeService : InputMethodService() {
         showToolbarMessage("تم حفظ النص في الحافظة الذكية")
     }
 
-    private fun captureClipboardTextHistory(showFeedback: Boolean = true) {
+    private fun captureClipboardTextHistory(showFeedback: Boolean = true, forceImageImport: Boolean = true) {
         if (!KeyboardPrefs.isSmartClipboardEnabled(this) || !isInputViewShown || isSensitiveEditor()) return
         val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return
         val firstItem = runCatching { clip.getItemAt(0) }.getOrNull()
@@ -1401,7 +1401,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val imageUri = firstItem?.uri
         if (hasImageMime && imageUri != null) {
-            if (saveClipboardImage(imageUri, showFeedback) && isClipboardPanelVisible) {
+            if (saveClipboardImage(imageUri, showFeedback, forceImageImport) && isClipboardPanelVisible) {
                 needsInputViewRefresh = true
                 handler.post {
                     if (isClipboardPanelVisible && isInputViewShown) {
@@ -1641,7 +1641,7 @@ class LiquidGlassImeService : InputMethodService() {
                 val clipUri = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
                     .primaryClip?.getItemAt(0)?.uri
                 if (clipUri == null) showToolbarMessage("انسخ صورة أولاً، أو اختر صورة من الجهاز.")
-                else if (saveClipboardImage(clipUri)) setInputView(onCreateInputView())
+                else if (saveClipboardImage(clipUri, forceImport = true)) setInputView(onCreateInputView())
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
             if (imageFiles.isEmpty()) {
                 panel.addView(makeClipboardActionButton("＋ إضافة صورة من الجهاز") {
@@ -1958,7 +1958,7 @@ class LiquidGlassImeService : InputMethodService() {
         }.getOrNull()
     }
 
-    private fun saveClipboardImage(source: Uri, showFeedback: Boolean = true): Boolean {
+    private fun saveClipboardImage(source: Uri, showFeedback: Boolean = true, forceImport: Boolean = false): Boolean {
         var destination: File? = null
         return try {
             val mimeType = contentResolver.getType(source) ?: "image/jpeg"
@@ -1975,9 +1975,7 @@ class LiquidGlassImeService : InputMethodService() {
             val directory = File(filesDir, "clipboard-images").apply { mkdirs() }
             val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
             val previousUri = prefs.getString("last_clipboard_image_uri", null)
-            val previousFile = prefs.getString("last_clipboard_image_file", null)
-            val previousFileExists = previousFile?.let { File(directory, it).isFile } == true
-            if (!ClipboardImageCapturePolicy.shouldCapture(source.toString(), previousUri, previousFileExists)) {
+            if (!ClipboardImageCapturePolicy.shouldCapture(source.toString(), previousUri, forceImport)) {
                 return false
             }
             val file = File(directory, "mozera_${System.currentTimeMillis()}$extension")
@@ -2007,8 +2005,7 @@ class LiquidGlassImeService : InputMethodService() {
             prefs.edit()
                 .putStringSet("images", images)
                 .putString("last_clipboard_image_uri", source.toString())
-                .putString("last_clipboard_image_file", file.name)
-                .apply()
+                                .apply()
             if (showFeedback) showToolbarMessage("تم استيراد الصورة إلى الحافظة الذكية")
             true
         } catch (error: Exception) {

@@ -6,12 +6,11 @@ import org.junit.Test
 
 class ClipboardImageCapturePolicyTest {
     @Test
-    fun skipsSameUriWhilePreviouslyCapturedFileStillExists() {
+    fun skipsSameUriDuringKeyboardOpenEvenIfSavedCopyWasRemoved() {
         assertFalse(
             ClipboardImageCapturePolicy.shouldCapture(
                 sourceUri = "content://provider/image/1",
-                previousUri = "content://provider/image/1",
-                previousFileExists = true
+                previousUri = "content://provider/image/1"
             )
         )
     }
@@ -21,20 +20,24 @@ class ClipboardImageCapturePolicyTest {
         assertTrue(
             ClipboardImageCapturePolicy.shouldCapture(
                 sourceUri = "content://provider/image/2",
-                previousUri = "content://provider/image/1",
-                previousFileExists = true
+                previousUri = "content://provider/image/1"
             )
         )
     }
 
     @Test
-    fun recapturesWhenPreviouslyStoredFileWasRemoved() {
+    fun explicitClipboardChangeCanRefreshSameUri() {
         assertTrue(
             ClipboardImageCapturePolicy.shouldCapture(
                 sourceUri = "content://provider/image/1",
                 previousUri = "content://provider/image/1",
-                previousFileExists = false
+                forceImport = true
             )
         )
+    }
+
+    @Test
+    fun rejectsBlankUri() {
+        assertFalse(ClipboardImageCapturePolicy.shouldCapture(" ", null, true))
     }
 }

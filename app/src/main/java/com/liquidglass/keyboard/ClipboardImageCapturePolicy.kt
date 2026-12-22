@@ -1,9 +1,9 @@
 package com.liquidglass.keyboard
 
-/** Avoid repeatedly importing the same clipboard image while the same file is retained. */
+/** Avoid re-importing the same clipboard image on every keyboard open. */
 object ClipboardImageCapturePolicy {
-    fun shouldCapture(sourceUri: String, previousUri: String?, previousFileExists: Boolean): Boolean {
+    fun shouldCapture(sourceUri: String, previousUri: String?, forceImport: Boolean = false): Boolean {
         if (sourceUri.isBlank()) return false
-        return sourceUri != previousUri || !previousFileExists
+        return forceImport || sourceUri != previousUri
     }
 }
