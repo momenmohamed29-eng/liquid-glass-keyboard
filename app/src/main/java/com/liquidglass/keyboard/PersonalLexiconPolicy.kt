@@ -28,12 +28,12 @@ internal object PersonalLexiconPolicy {
         }
     }
 
-    fun classify(value: String, allowPersonalData: Boolean): PersonalEntryKind? {
+    fun classify(value: String, allowPersonalData: Boolean, allowWords: Boolean = true): PersonalEntryKind? {
         val token = value.trim()
         return when {
             emailPattern.matches(token) && allowPersonalData -> PersonalEntryKind.EMAIL
             phonePattern.matches(token) && allowPersonalData -> PersonalEntryKind.PHONE
-            wordPattern.matches(token) -> PersonalEntryKind.WORD
+            wordPattern.matches(token) && allowWords -> PersonalEntryKind.WORD
             else -> null
         }
     }
