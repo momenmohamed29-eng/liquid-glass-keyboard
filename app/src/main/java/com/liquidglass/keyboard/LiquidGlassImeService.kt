@@ -555,6 +555,28 @@ class LiquidGlassImeService : InputMethodService() {
         candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+
+        // Learn only after a completed token boundary. Password and no-learning
+        // fields are excluded by isSensitiveEditor(); personal identifiers have
+        // their own explicit opt-in, separate from ordinary vocabulary learning.
+        if (newSelStart > oldSelStart && !isSensitiveEditor()) {
+            val learnWords = KeyboardPrefs.isPersonalLearningEnabled(this)
+            val learnPersonalData = KeyboardPrefs.isPersonalDataLearningEnabled(this)
+            if (learnWords || learnPersonalData) {
+                val before = currentInputConnection?.getTextBeforeCursor(160, 0)?.toString().orEmpty()
+                val boundary = before.lastOrNull()
+                if (boundary != null && (boundary.isWhitespace() || boundary in ".,;:!?؟،")) {
+                    PersonalLexiconPolicy.completedToken(before)?.let { token ->
+                        PersonalLexiconStore.learnCompletedToken(
+                            this,
+                            token,
+                            allowPersonalData = learnPersonalData,
+                            allowWords = learnWords
+                        )
+                    }
+                }
+            }
+        }
         updateSmartSuggestions()
     }
 
@@ -585,18 +607,22 @@ class LiquidGlassImeService : InputMethodService() {
         }
 
         val isArabic = currentLanguage.isArabic
-        val immediate = SmartSuggestionEngine.suggest(before, isArabic)
+        val prefix = SmartSuggestionEngine.lastWordPrefix(before)
+        val personalCandidates = if (prefix.isNotEmpty()) {
+            PersonalLexiconStore.completions(this, prefix)
+        } else emptyList()
+        val immediate = SmartSuggestionEngine.suggest(before, isArabic, personalCandidates)
         renderSuggestions(immediate)
 
-        // The bundled 50k-word dictionary is indexed in the background. Never
-        // perform asset I/O or a full index build while the user is typing.
-        val prefix = SmartSuggestionEngine.lastWordPrefix(before)
+        // Dictionary indexing remains off the IME main thread. Personal
+        // completions are prepended so frequently used user terms rank first.
         if (prefix.isNotEmpty() && before.lastOrNull()?.isWhitespace() != true) {
             KeyboardDictionary.completionsAsync(this, prefix, isArabic) { candidates ->
                 if (requestId != suggestionRequestId) return@completionsAsync
                 val latest = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
                 if (latest != before) return@completionsAsync
-                renderSuggestions(SmartSuggestionEngine.suggest(before, isArabic, candidates))
+                val merged = (personalCandidates + candidates).distinct()
+                renderSuggestions(SmartSuggestionEngine.suggest(before, isArabic, merged))
             }
         }
     }
