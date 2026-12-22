@@ -60,6 +60,7 @@ class LiquidGlassImeService : InputMethodService() {
     private val clipboardChangeListener = ClipboardManager.OnPrimaryClipChangedListener {
         captureClipboardTextHistory()
     }
+    private var clipboardListenerRegistered = false
     private val layoutChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_START_VOICE) {
@@ -82,6 +83,10 @@ class LiquidGlassImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (!clipboardListenerRegistered) {
+            clipboardManager.addPrimaryClipChangedListener(clipboardChangeListener)
+            clipboardListenerRegistered = true
+        }
         if (pendingVoiceStart && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             pendingVoiceStart = false
             isVoicePanelVisible = true
@@ -98,6 +103,17 @@ class LiquidGlassImeService : InputMethodService() {
             handler.post { setInputView(onCreateInputView()) }
         }
     }
+    override fun onFinishInputView(finishingInput: Boolean) {
+        if (clipboardListenerRegistered) {
+            if (clipboardListenerRegistered) {
+            runCatching { clipboardManager.removePrimaryClipChangedListener(clipboardChangeListener) }
+            clipboardListenerRegistered = false
+        }
+            clipboardListenerRegistered = false
+        }
+        super.onFinishInputView(finishingInput)
+    }
+
     override fun onCreate() {
         super.onCreate()
         val filter = IntentFilter().apply { addAction(ACTION_LAYOUT_CHANGED); addAction(ACTION_START_VOICE) }
@@ -107,7 +123,6 @@ class LiquidGlassImeService : InputMethodService() {
             @Suppress("DEPRECATION")
             registerReceiver(layoutChangeReceiver, filter)
         }
-        clipboardManager.addPrimaryClipChangedListener(clipboardChangeListener)
     }
     private var isShiftActive = false
     private var isCapsLock = false
@@ -518,18 +533,26 @@ class LiquidGlassImeService : InputMethodService() {
         updateSmartSuggestions()
     }
 
+    private fun isSensitiveEditor(): Boolean {
+        val editor = currentInputEditorInfo ?: return true
+        val inputType = editor.inputType
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val passwordField = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        val noPersonalizedLearning =
+            editor.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        return passwordField || noPersonalizedLearning
+    }
+
     private fun updateSmartSuggestions() {
         val strip = suggestionStrip ?: return
         val toolbar = toolbarView ?: return
         suggestionRequestId += 1
         val requestId = suggestionRequestId
         val editor = currentInputEditorInfo
-        val inputType = editor?.inputType ?: 0
-        val variation = inputType and android.text.InputType.TYPE_MASK_VARIATION
-        val isSensitive = variation == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-            variation == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-            variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-            variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        val isSensitive = isSensitiveEditor()
         val before = if (isSensitive) null else currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
         if (isSensitive || !KeyboardPrefs.isShowSuggestionsEnabled(this) || before.isNullOrBlank()) {
             renderSuggestions(emptyList())
@@ -921,26 +944,49 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun captureClipboardTextHistory() {
-        if (!KeyboardPrefs.isSmartClipboardEnabled(this)) return
+        if (!KeyboardPrefs.isSmartClipboardEnabled(this) || !isInputViewShown || isSensitiveEditor()) return
         val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return
+        val firstItem = runCatching { clip.getItemAt(0) }.getOrNull()
+        val hasImageMime = (0 until (clip.description?.mimeTypeCount ?: 0)).any { index ->
+            clip.description?.getMimeType(index)?.startsWith("image/") == true
+        }
+        val imageUri = firstItem?.uri
+        if (hasImageMime && imageUri != null) {
+            if (saveClipboardImage(imageUri) && isClipboardPanelVisible) {
+                needsInputViewRefresh = true
+                handler.post {
+                    if (isClipboardPanelVisible && isInputViewShown) {
+                        needsInputViewRefresh = false
+                        setInputView(onCreateInputView())
+                    }
+                }
+            }
+            return
+        }
+
         val captured = (0 until clip.itemCount.coerceAtMost(8)).mapNotNull { index ->
             runCatching { clip.getItemAt(index).coerceToText(this)?.toString()?.trim() }.getOrNull()
                 ?.takeIf { it.isNotBlank() && it.length <= 4000 }
         }
         if (captured.isEmpty()) return
         val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
-        val previous = prefs.getString("text_history", "").orEmpty()
-            .split('|').filter { it.isNotBlank() }
+        val encodedHistory = prefs.getString("text_history_v2", null)
+        val previous = if (encodedHistory != null) {
+            ClipboardHistoryCodec.decode(encodedHistory)
+        } else {
+            // One-time best-effort migration from the old delimiter-based history.
+            prefs.getString("text_history", "").orEmpty().split('|').filter { it.isNotBlank() }
+        }
         val updated = (captured + previous).distinct().take(30)
-        prefs.edit().putString("text_history", updated.joinToString("|")).apply()
-        if (isClipboardPanelVisible && isInputViewShown) {
+        prefs.edit().putString("text_history_v2", ClipboardHistoryCodec.encode(updated)).apply()
+        if (isClipboardPanelVisible) {
             needsInputViewRefresh = true
-            handler.postDelayed({
+            handler.post {
                 if (isClipboardPanelVisible && isInputViewShown) {
                     needsInputViewRefresh = false
                     setInputView(onCreateInputView())
                 }
-            }, 120L)
+            }
         }
     }
 
@@ -987,9 +1033,10 @@ class LiquidGlassImeService : InputMethodService() {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
         }
         if (KeyboardPrefs.isSmartClipboardEnabled(this)) {
-            val history = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
-                .getString("text_history", "").orEmpty()
-                .split('|').filter { it.isNotBlank() }.take(8)
+            val history = ClipboardHistoryCodec.decode(
+                getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+                    .getString("text_history_v2", "").orEmpty()
+            ).take(8)
             if (history.isNotEmpty()) {
                 panel.addView(TextView(this).apply {
                     text = "سجل النسخ الأخير — اضغط للإدراج أو مطولاً للحفظ"
@@ -1149,8 +1196,12 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun saveClipboardImage(source: Uri): Boolean {
+        var destination: File? = null
         return try {
             val mimeType = contentResolver.getType(source) ?: "image/jpeg"
+            if (!mimeType.startsWith("image/")) {
+                throw IllegalArgumentException("الملف المحدد ليس صورة")
+            }
             val extension = when (mimeType.substringAfter('/').lowercase()) {
                 "jpeg", "jpg" -> ".jpg"
                 "png" -> ".png"
@@ -1160,16 +1211,35 @@ class LiquidGlassImeService : InputMethodService() {
             }
             val directory = File(filesDir, "clipboard-images").apply { mkdirs() }
             val file = File(directory, "mozera_${System.currentTimeMillis()}$extension")
+            destination = file
             contentResolver.openInputStream(source)?.use { input ->
-                FileOutputStream(file).use { output -> input.copyTo(output) }
+                FileOutputStream(file).use { output ->
+                    val buffer = ByteArray(8192)
+                    var totalBytes = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        totalBytes += count
+                        if (totalBytes > 20L * 1024L * 1024L) {
+                            throw IllegalStateException("حجم الصورة أكبر من الحد المسموح (20 ميجابايت)")
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                }
             } ?: throw IllegalStateException("تعذر قراءة الصورة المنسوخة")
+            if (file.length() == 0L) throw IllegalStateException("ملف الصورة فارغ")
             val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
             val images = (prefs.getStringSet("images", emptySet()) ?: emptySet()).toMutableSet()
             images.add(file.name)
+            val pinned = prefs.getStringSet("pinned_images", emptySet()) ?: emptySet()
+            val excess = (images.size - 50).coerceAtLeast(0)
+            val removable = images.filterNot { it in pinned }.sorted().take(excess)
+            removable.forEach { File(directory, it).delete(); images.remove(it) }
             prefs.edit().putStringSet("images", images).apply()
             showToolbarMessage("تم استيراد الصورة إلى الحافظة الذكية")
             true
         } catch (error: Exception) {
+            destination?.delete()
             showToolbarMessage("تعذر استيراد الصورة: " + (error.localizedMessage ?: "تحقق من صلاحية الوصول"))
             false
         }
@@ -1386,9 +1456,18 @@ class LiquidGlassImeService : InputMethodService() {
                 rightMargin = dp(2)
             })
         }
-        val popupWidth = dp((alternatives.size * 46 + 10).coerceAtMost(360))
-        val popupHeight = dp(56)
-        popup = PopupWindow(choices, popupWidth, popupHeight, true).apply {
+        val choiceScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(choices, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
+        val parent = anchor.rootView
+        val availableWidth = (parent.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) - dp(8)
+        val popupWidth = minOf(dp(360), availableWidth).coerceAtLeast(dp(120))
+        val popupHeight = dp(58)
+        popup = PopupWindow(choiceScroll, popupWidth, popupHeight, true).apply {
             isOutsideTouchable = true
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             elevation = dp(12).toFloat()
@@ -1399,7 +1478,6 @@ class LiquidGlassImeService : InputMethodService() {
         // when the keyboard is close to the bottom edge of the screen.
         val location = IntArray(2)
         anchor.getLocationInWindow(location)
-        val parent = anchor.rootView
         val maxX = (parent.width - popupWidth - dp(4)).coerceAtLeast(dp(4))
         val x = (location[0] + (anchor.width - popupWidth) / 2).coerceIn(dp(4), maxX)
         val y = (location[1] - popupHeight - dp(8)).coerceAtLeast(dp(4))

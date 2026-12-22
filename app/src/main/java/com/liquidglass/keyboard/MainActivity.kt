@@ -106,6 +106,7 @@ class MainActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle("زر اللغة")
                 .setSingleChoiceItems(labels, selected) { dialog, which ->
                     KeyboardPrefs.setLanguageButtonAction(this, if (which == 1) "picker" else "switch")
+                    notifyKeyboardSettingsChanged()
                     dialog.dismiss()
                 }.setNegativeButton("إغلاق", null).show()
         })
@@ -119,6 +120,7 @@ class MainActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle("زر المسافة")
                 .setSingleChoiceItems(labels, selected) { dialog, which ->
                     KeyboardPrefs.setSpacebarContent(this, values[which])
+                    notifyKeyboardSettingsChanged()
                     dialog.dismiss()
                 }.setNegativeButton("إغلاق", null).show()
         })
@@ -288,7 +290,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Apply every preference change when returning from MOZERA settings.
+        notifyKeyboardSettingsChanged()
+    }
+
+    override fun onPause() {
+        // Settings are often changed in dialogs while this Activity stays resumed.
+        // Notify the IME as the settings screen leaves the foreground.
+        notifyKeyboardSettingsChanged()
+        super.onPause()
+    }
+
+    private fun notifyKeyboardSettingsChanged() {
         sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
     }
 
@@ -568,6 +580,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        dialog.setOnDismissListener { notifyKeyboardSettingsChanged() }
         dialog.show()
     }
 
