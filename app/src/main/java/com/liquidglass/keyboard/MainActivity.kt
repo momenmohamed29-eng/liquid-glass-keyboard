@@ -10,7 +10,6 @@ import java.io.File
 import java.io.FileOutputStream
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -490,19 +489,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = dp(48)
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = LayerDrawable(arrayOf(
-                GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(glassColor(0x36FFFFFF), glassColor(0x1BFFFFFF), glassColor(0x0FFFFFFF))
-                ).apply {
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), glassColor(0x88FFFFFF.toInt()))
-                },
-                GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(glassColor(0x30FFFFFF), glassColor(0x08FFFFFF), glassColor(0x00FFFFFF))
-                ).apply { cornerRadius = dp(14).toFloat() }
-            ))
+            background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 14, true)
             layoutParams = fullWidth().apply { bottomMargin = dp(8) }
             setOnClickListener { onClick() }
         }
@@ -731,35 +718,8 @@ class MainActivity : AppCompatActivity() {
         else -> action
     }
 
-    /** Shared transparency curve: 0% is denser glass, 100% is clearest glass. */
-    private fun glassColor(color: Int): Int {
-        val transparency = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 100)
-        val multiplier = 1.55f - (transparency / 100f)
-        val alpha = (Color.alpha(color) * multiplier).toInt().coerceIn(0, 255)
-        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
-    }
-
-    private fun cardBackground(radius: Int, hero: Boolean): LayerDrawable {
-        val corner = dp(radius).toFloat()
-        val base = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            if (hero) intArrayOf(glassColor(0x48FFFFFF), glassColor(0x26FFFFFF), glassColor(0x16FFFFFF))
-            else intArrayOf(glassColor(0x32FFFFFF), glassColor(0x1CFFFFFF), glassColor(0x10FFFFFF))
-        ).apply {
-            cornerRadius = corner
-            setStroke(dp(1), glassColor(if (hero) 0xA6FFFFFF.toInt() else 0x70FFFFFF))
-        }
-        val sheen = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(glassColor(0x38FFFFFF), glassColor(0x12FFFFFF), glassColor(0x00FFFFFF))
-        ).apply { cornerRadius = corner }
-        val innerRim = GradientDrawable().apply {
-            cornerRadius = corner
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(1), glassColor(0x24FFFFFF))
-        }
-        return LayerDrawable(arrayOf(base, sheen, innerRim))
-    }
+    private fun cardBackground(radius: Int, hero: Boolean): LayerDrawable =
+        GlassMaterial.surfaceDrawable(this, radius, hero)
 
     private fun fullWidth() = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT,
