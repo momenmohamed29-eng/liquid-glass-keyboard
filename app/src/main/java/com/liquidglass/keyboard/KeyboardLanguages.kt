@@ -133,11 +133,7 @@ object KeyboardLanguages {
         language: KeyboardLanguage,
         rowIndex: Int,
         row: List<String>
-    ): List<String> = when {
-        !language.isArabic -> row
-        rowIndex == 2 -> row.asReversed()
-        else -> row
-    }
+    ): List<String> = row
 
     fun find(id: String?): KeyboardLanguage =
         all.firstOrNull { it.id == id } ?: all.first()
