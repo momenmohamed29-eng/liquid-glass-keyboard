@@ -97,6 +97,7 @@ class MainActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle("نمط لوحة المفاتيح")
                 .setSingleChoiceItems(labels, selected) { dialog, which ->
                     KeyboardPrefs.setKeyboardStyle(this, values[which])
+                    sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
                     dialog.dismiss()
                 }.setNegativeButton("إغلاق", null).show()
         })
