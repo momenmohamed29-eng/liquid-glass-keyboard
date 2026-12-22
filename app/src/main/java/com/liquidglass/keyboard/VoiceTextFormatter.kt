@@ -16,7 +16,7 @@ object VoiceTextFormatter {
         val first = text.first()
         if (first in 'a'..'z') text = first.uppercaseChar() + text.substring(1)
         if (text.last() !in listOf('.', '!', '?', '؟', '。')) {
-            text += if (text.any { it in 'ء'..'ي' }) "。" else "."
+            text += "."
         }
         return text
     }
