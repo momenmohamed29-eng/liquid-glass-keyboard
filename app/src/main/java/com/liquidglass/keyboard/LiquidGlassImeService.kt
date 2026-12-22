@@ -1814,7 +1814,9 @@ class LiquidGlassImeService : InputMethodService() {
                 } else emptyList()
             }
         }.distinct()
-        if (alternatives.isEmpty()) return false
+        // Long-press always gives visible feedback. Keys without variants
+        // show the original character rather than silently doing nothing.
+        val popupChoices = alternatives.ifEmpty { listOf(key) }
         val choices = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -1822,7 +1824,7 @@ class LiquidGlassImeService : InputMethodService() {
             background = glassPanelDrawable(dp(14), true)
         }
         lateinit var popup: PopupWindow
-        alternatives.forEach { alternative ->
+        popupChoices.forEach { alternative ->
             choices.addView(makeActionButton(alternative) {
                 commitKeyboardText(alternative)
                 popup.dismiss()
