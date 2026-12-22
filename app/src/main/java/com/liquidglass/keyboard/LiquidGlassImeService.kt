@@ -778,7 +778,7 @@ class LiquidGlassImeService : InputMethodService() {
                 .build()
         )
         activeTranslator = translator
-        showToolbarMessage("جاري تجهيز الترجمة داخل MOZERA…")
+        showToolbarMessage("جارٍ تنزيل نموذج الترجمة أو التحقق منه…")
         translator.downloadModelIfNeeded()
             .addOnSuccessListener {
                 translator.translate(source)
@@ -788,12 +788,12 @@ class LiquidGlassImeService : InputMethodService() {
                         isQuickSettingsVisible = true
                         setInputView(onCreateInputView())
                     }
-                    .addOnFailureListener {
-                        showToolbarMessage("تعذرت الترجمة. تحقق من اتصال الإنترنت وحاول مجددًا.")
+                    .addOnFailureListener { error ->
+                        showToolbarMessage("فشلت الترجمة: " + (error.localizedMessage ?: "خطأ غير معروف"))
                     }
             }
-            .addOnFailureListener {
-                showToolbarMessage("تعذر تنزيل نموذج الترجمة. تحقق من اتصال الإنترنت.")
+            .addOnFailureListener { error ->
+                showToolbarMessage("فشل تنزيل نموذج الترجمة: " + (error.localizedMessage ?: "تحقق من الإنترنت ومساحة التخزين"))
             }
     }
 
