@@ -12,7 +12,8 @@ import java.util.concurrent.Executors
 object KeyboardDictionary {
     private data class Index(
         val byFirstLetter: Map<Char, List<String>>,
-        val byFirstTwoLetters: Map<String, List<String>>
+        val byFirstTwoLetters: Map<String, List<String>>,
+        val allWords: List<String>
     )
 
     @Volatile private var arabicIndex: Index? = null
@@ -58,6 +59,12 @@ object KeyboardDictionary {
         }
     }
 
+    fun correctCached(word: String, isArabic: Boolean): String? {
+        val index = if (isArabic) arabicIndex else englishIndex
+        val candidates = index?.allWords ?: SmartSuggestionEngine.offlineWords(isArabic)
+        return AutocorrectEngine.correction(word, candidates, isArabic)
+    }
+
     private fun load(context: Context, assetPath: String): Index {
         val bundledWords = runCatching {
             context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).useLines { lines ->
@@ -82,7 +89,7 @@ object KeyboardDictionary {
                 }
             }
         }
-        return Index(first, firstTwo)
+        return Index(first, firstTwo, words)
     }
 
 }
