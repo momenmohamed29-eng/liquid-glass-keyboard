@@ -12,7 +12,7 @@ Policy: cumulative requirements; an item is closed only after implementation and
 5. [ ] Live settings preview — complete keyboard/toolbar preview, all settings reflected immediately, correct RTL/LTR anchoring.
 6. [ ] Toolbar — icon legibility, touch targets, RTL placement, suggestions and functional actions.
 7. [ ] Quick tools customization — add/remove/reorder persistence and reliable navigation.
-8. [ ] Clipboard Vault — history, pinned items, folders, search, editing, deletion, persistence and image attachment. Search UI/filtering has been added; folders and editing remain open, and search still needs CI/device verification.
+8. [ ] Clipboard Vault — history, pinned items, folders, search, editing, deletion, persistence and image attachment. Search UI/filtering and saved-snippet editing have been added; folders remain open, and both changes still need CI/device verification.
 9. [ ] Translation composer — live partial translation, source detection, language picker stability, composing-text replacement, send behavior and failure/retry handling.
 10. [ ] Voice Rambler — permission flow, live partial results, stop/cancel, cursor insertion and Arabic/English accuracy.
 11. [ ] Typing suggestions — Arabic/English prediction quality, candidate ranking, emoji suggestions and sensitive-field behavior.
