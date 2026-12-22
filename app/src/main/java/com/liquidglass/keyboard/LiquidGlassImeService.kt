@@ -436,25 +436,46 @@ class LiquidGlassImeService : InputMethodService() {
             contentDescription = "Space"
         }
         var spaceDownX = 0f
+        var spacePointerId = MotionEvent.INVALID_POINTER_ID
         spaceBtn.setOnTouchListener { view, event ->
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                            spaceDownX = event.rawX
+                    spaceDownX = event.rawX
+                    spacePointerId = event.getPointerId(0)
                     view.background = glassKeyDrawable(false, true)
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    val distance = event.rawX - spaceDownX
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // Multi-touch gestures must not accidentally insert a space.
+                    spacePointerId = MotionEvent.INVALID_POINTER_ID
                     view.background = glassKeyDrawable(false, false)
-                    if (KeyboardPrefs.isSpaceSwipeLanguageEnabled(this) && kotlin.math.abs(distance) >= dp(42)) {
-                        switchPrimaryLanguage()
-                    } else {
-                        vibrateKey()
-                        commitKeyboardText(" ")
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val activePointer = spacePointerId
+                    val distance = event.rawX - spaceDownX
+                    val insideKey = event.x >= 0f && event.x <= view.width &&
+                        event.y >= 0f && event.y <= view.height
+                    spacePointerId = MotionEvent.INVALID_POINTER_ID
+                    view.background = glassKeyDrawable(false, false)
+                    if (activePointer != MotionEvent.INVALID_POINTER_ID &&
+                        event.getPointerId(event.actionIndex) == activePointer
+                    ) {
+                        if (KeyboardPrefs.isSpaceSwipeLanguageEnabled(this) &&
+                            kotlin.math.abs(distance) >= dp(42)
+                        ) {
+                            switchPrimaryLanguage()
+                        } else if (insideKey) {
+                            // Route ordinary taps through the key's click handler.
+                            // This preserves one consistent path for haptics,
+                            // translation-composer input, and the real editor.
+                            view.performClick()
+                        }
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    spacePointerId = MotionEvent.INVALID_POINTER_ID
                     view.background = glassKeyDrawable(false, false)
                     true
                 }
