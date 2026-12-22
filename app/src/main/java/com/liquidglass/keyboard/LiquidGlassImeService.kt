@@ -19,6 +19,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -30,7 +31,8 @@ class LiquidGlassImeService : InputMethodService() {
             val transcript = intent?.getStringExtra(VoiceInputActivity.EXTRA_TRANSCRIPT)
                 ?.trim().orEmpty()
             if (transcript.isNotEmpty()) {
-                currentInputConnection?.commitText(transcript, 1)
+                (voiceInputConnection ?: currentInputConnection)?.commitText(transcript, 1)
+                voiceInputConnection = null
             }
         }
     }
@@ -50,6 +52,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var isArabicLayout = false
     private var isSymbolsLayout = false
     private var isDeleting = false
+    private var voiceInputConnection: InputConnection? = null
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
@@ -357,6 +360,7 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun launchVoiceInput() {
+        voiceInputConnection = currentInputConnection
         val intent = Intent(this, VoiceInputActivity::class.java).apply {
             putExtra(VoiceInputActivity.EXTRA_LANGUAGE, if (isArabicLayout) "ar-EG" else "en-US")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -370,6 +374,7 @@ class LiquidGlassImeService : InputMethodService() {
 
     override fun onDestroy() {
         isDeleting = false
+        voiceInputConnection = null
         handler.removeCallbacks(deleteRunnable)
         try {
             unregisterReceiver(voiceResultReceiver)
