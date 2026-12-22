@@ -31,12 +31,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "Liquid Glass Keyboard"
+            text = "MOZERA"
             setTextColor(Color.WHITE)
             textSize = 26f
         }
         val subtitle = TextView(this).apply {
-            text = "إعدادات الكيبورد الزجاجي: الارتفاع، الشفافية، الأرقام، الاهتزاز، والأيقونة"
+            text = "مساعد الكتابة الذكي • لوحة مفاتيح MOZERA الزجاجية"
             setTextColor(Color.parseColor("#A7B4C9"))
             textSize = 14f
             setPadding(0, 10, 0, 32)
@@ -47,7 +47,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(makeActionButton("1. تفعيل الكيبورد من الإعدادات") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         })
-        root.addView(makeActionButton("2. اختيار Liquid Glass كلوحة افتراضية") {
+        root.addView(makeActionButton("2. اختيار MOZERA كلوحة افتراضية") {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         })
