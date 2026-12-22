@@ -1027,6 +1027,9 @@ class LiquidGlassImeService : InputMethodService() {
         if (isSensitiveEditor() || !KeyboardPrefs.isTranslationEnabled(this)) return
         val connection = translationInputConnection ?: currentInputConnection ?: return
         translationInputConnection = connection
+        // Keep a safe source-text fallback in the chat field while the
+        // translation is pending or its language model is still downloading.
+        runCatching { connection.setComposingText(source, 1) }
         val controller = liveTranslationController ?: LiveTranslationController(
             this,
             onResult = { translated ->
