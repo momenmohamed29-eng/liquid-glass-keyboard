@@ -1,10 +1,13 @@
 package com.liquidglass.keyboard
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
 
 /**
- * Small in-memory prefix index over the licensed offline frequency lists packaged
- * under assets/dictionary. The source lists are ordered by corpus frequency.
+ * Prefix index for the bundled offline word lists.
+ * Asset I/O and the 50k-word index build always run off the IME main thread.
  */
 object KeyboardDictionary {
     private data class Index(
@@ -14,28 +17,40 @@ object KeyboardDictionary {
 
     @Volatile private var arabicIndex: Index? = null
     @Volatile private var englishIndex: Index? = null
+    private val executor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "MOZERA-Dictionary").apply { isDaemon = true }
+    }
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-    fun completions(context: Context, prefix: String, isArabic: Boolean): List<String> {
+    fun completionsAsync(
+        context: Context,
+        prefix: String,
+        isArabic: Boolean,
+        onResult: (List<String>) -> Unit
+    ) {
         val normalizedPrefix = normalize(prefix)
-        if (normalizedPrefix.isEmpty()) return emptyList()
-        val index = if (isArabic) {
-            arabicIndex ?: synchronized(this) {
-                arabicIndex ?: load(context, "dictionary/ar_words.txt").also { arabicIndex = it }
-            }
-        } else {
-            englishIndex ?: synchronized(this) {
-                englishIndex ?: load(context, "dictionary/en_words.txt").also { englishIndex = it }
-            }
+        if (normalizedPrefix.length < 2) {
+            onResult(emptyList())
+            return
         }
-        val candidates = if (normalizedPrefix.length >= 2) {
-            index.byFirstTwoLetters[normalizedPrefix.take(2)].orEmpty()
-        } else {
-            index.byFirstLetter[normalizedPrefix.first()].orEmpty()
+        val appContext = context.applicationContext
+        executor.execute {
+            val index = if (isArabic) {
+                arabicIndex ?: synchronized(this) {
+                    arabicIndex ?: load(appContext, "dictionary/ar_words.txt").also { arabicIndex = it }
+                }
+            } else {
+                englishIndex ?: synchronized(this) {
+                    englishIndex ?: load(appContext, "dictionary/en_words.txt").also { englishIndex = it }
+                }
+            }
+            val candidates = index.byFirstTwoLetters[normalizedPrefix.take(2)].orEmpty()
+                .asSequence()
+                .filter { normalize(it).startsWith(normalizedPrefix) && normalize(it) != normalizedPrefix }
+                .take(3)
+                .toList()
+            mainHandler.post { onResult(candidates) }
         }
-        return candidates.asSequence()
-            .filter { normalize(it).startsWith(normalizedPrefix) && normalize(it) != normalizedPrefix }
-            .take(3)
-            .toList()
     }
 
     private fun load(context: Context, assetPath: String): Index {
