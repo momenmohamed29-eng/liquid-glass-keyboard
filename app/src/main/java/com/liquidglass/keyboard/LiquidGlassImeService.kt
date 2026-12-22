@@ -269,8 +269,14 @@ class LiquidGlassImeService : InputMethodService() {
                     bottomMargin = dp(3)
                 }
             }
-            val westernDigits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
-            val arabicDigits = listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠")
+            // Arabic is read right-to-left, so reverse the physical row to keep 1..0
+            // in the same visual reading order as Gboard.
+            val westernDigits = if (currentLanguage.isArabic) {
+                listOf("0", "9", "8", "7", "6", "5", "4", "3", "2", "1")
+            } else listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+            val arabicDigits = if (currentLanguage.isArabic) {
+                listOf("٠", "٩", "٨", "٧", "٦", "٥", "٤", "٣", "٢", "١")
+            } else listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠")
             val digits = if (
                 currentLanguage.isArabic &&
                 KeyboardPrefs.isArabicDigits(this, false)
