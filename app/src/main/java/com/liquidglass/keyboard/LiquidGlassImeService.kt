@@ -295,7 +295,7 @@ class LiquidGlassImeService : InputMethodService() {
         val spaceBtn = makeKeyButton(spacebarContent) {
             currentInputConnection?.commitText(" ", 1)
         }.apply {
-            textSize = if (spacebarContent.isBlank()) 8f else 13f
+            setTextSize(if (spacebarContent.isBlank()) 8f else 13f)
             alpha = if (spacebarContent.isBlank()) 0.92f else 1f
             contentDescription = "Space"
         }
