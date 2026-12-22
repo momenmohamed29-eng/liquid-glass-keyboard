@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private var livePreviewRows: LinearLayout? = null
     private var livePreviewText: TextView? = null
     private var livePreviewLanguageId: String? = null
+    private var livePreviewHasInput = false
     companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742; private const val REQUEST_MIC_SETTINGS = 743 }
     private val ink = Color.rgb(39, 21, 34)
     private val textPrimary = Color.rgb(245, 248, 255)
@@ -381,6 +382,7 @@ class MainActivity : AppCompatActivity() {
             livePreviewRows = null
             livePreviewText = null
             livePreviewLanguageId = null
+            livePreviewHasInput = false
             return
         }
         val panel = LinearLayout(this).apply {
@@ -413,6 +415,7 @@ class MainActivity : AppCompatActivity() {
         panel.addView(sample, fullWidth().apply { bottomMargin = dp(8) })
         livePreviewText = sample
         livePreviewLanguageId = KeyboardPrefs.getLanguageId(this)
+        livePreviewHasInput = false
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         panel.addView(rows, fullWidth())
         livePreviewPanel = panel
@@ -443,6 +446,7 @@ class MainActivity : AppCompatActivity() {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
         val bottomKeys = listOf(
+            Triple("⌫", 1.35f, "backspace"),
             Triple("?١٢٣", 1.35f, "symbols"),
             Triple("☻", 1f, "emoji"),
             Triple("🌐", 1f, "language"),
@@ -473,6 +477,15 @@ class MainActivity : AppCompatActivity() {
                 isClickable = true
                 setOnClickListener {
                     when (action) {
+                        "backspace" -> {
+                            val current = livePreviewText?.text?.toString().orEmpty()
+                            if (livePreviewHasInput && current.isNotEmpty()) {
+                                val next = current.dropLast(1)
+                                livePreviewHasInput = next.isNotEmpty()
+                                livePreviewText?.text = if (livePreviewHasInput) next
+                                    else "اضغط على المفاتيح لتجربة شكل الكتابة هنا"
+                            }
+                        }
                         "space" -> appendPreviewInput(" ")
                         "comma" -> appendPreviewInput(if (language.isArabic) "،" else ",")
                         "period" -> appendPreviewInput(".")
@@ -528,10 +541,12 @@ class MainActivity : AppCompatActivity() {
     private fun appendPreviewInput(value: String) {
         val sample = livePreviewText ?: return
         val current = sample.text?.toString().orEmpty()
-        if (current == "اضغط على المفاتيح لتجربة شكل الكتابة هنا") {
+        if (!livePreviewHasInput) {
             sample.text = value
+            livePreviewHasInput = value.isNotEmpty()
         } else {
             sample.append(value)
+            livePreviewHasInput = sample.text?.isNotEmpty() == true
         }
     }
 
