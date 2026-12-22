@@ -563,7 +563,7 @@ class LiquidGlassImeService : InputMethodService() {
         // The bundled 50k-word dictionary is indexed in the background. Never
         // perform asset I/O or a full index build while the user is typing.
         val prefix = SmartSuggestionEngine.lastWordPrefix(before)
-        if (prefix.length >= 2 && before.lastOrNull()?.isWhitespace() != true) {
+        if (prefix.isNotEmpty() && before.lastOrNull()?.isWhitespace() != true) {
             KeyboardDictionary.completionsAsync(this, prefix, isArabic) { candidates ->
                 if (requestId != suggestionRequestId) return@completionsAsync
                 val latest = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
