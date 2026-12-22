@@ -2232,7 +2232,13 @@ class LiquidGlassImeService : InputMethodService() {
             gravity = Gravity.CENTER
             includeFontPadding = false
             background = GlassMaterial.surfaceStateDrawable(this@LiquidGlassImeService, 12, true)
-            setCompoundDrawablesWithIntrinsicBounds(iconRes, 0, 0, 0)
+            val icon = androidx.core.content.ContextCompat.getDrawable(
+                this@LiquidGlassImeService, iconRes
+            )?.mutate()?.apply {
+                // Use a consistent, legible glyph size across toolbar and quick tools.
+                setBounds(0, 0, dp(26), dp(26))
+            }
+            setCompoundDrawables(icon, null, null, null)
             setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
             elevation = dp(3).toFloat()
             setOnClickListener {
