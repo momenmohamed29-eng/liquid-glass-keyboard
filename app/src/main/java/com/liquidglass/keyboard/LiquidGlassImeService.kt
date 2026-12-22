@@ -738,7 +738,8 @@ class LiquidGlassImeService : InputMethodService() {
 
     private fun toolbarIconResource(action: String): Int = when (action) {
         "translate" -> R.drawable.ic_tool_translate
-        "clipboard" -> R.drawable.ic_tool_clipboard
+        "clipboard", "copy", "paste" -> R.drawable.ic_tool_clipboard
+        "cut" -> R.drawable.ic_tool_edit
         "text_edit" -> R.drawable.ic_tool_edit
         "save_snippet" -> R.drawable.ic_tool_bookmark
         "voice" -> R.drawable.ic_tool_mic
@@ -762,6 +763,9 @@ class LiquidGlassImeService : InputMethodService() {
 
     private fun toolbarLabel(action: String): String = when (action) {
         "translate" -> "ترجمة"
+        "copy" -> "نسخ"
+        "cut" -> "قص"
+        "paste" -> "لصق"
         "stickers" -> "ملصقات"
         "emoji" -> "إيموجي"
         "clipboard" -> "الحافظة"
@@ -992,6 +996,9 @@ class LiquidGlassImeService : InputMethodService() {
 
     private fun runToolbarAction(action: String) {
         when (action) {
+            "copy" -> performClipboardEdit("copy")
+            "cut" -> performClipboardEdit("cut")
+            "paste" -> performClipboardEdit("paste")
             "translate" -> {
                 if (isSensitiveEditor()) {
                     showToolbarMessage("الترجمة متوقفة داخل الحقول الحساسة لحماية النص.")
@@ -1037,6 +1044,57 @@ class LiquidGlassImeService : InputMethodService() {
                 startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             "save_snippet" -> saveSelectedSnippet()
+        }
+    }
+
+    private fun performClipboardEdit(action: String) {
+        if (isSensitiveEditor()) {
+            showToolbarMessage("أدوات الحافظة متوقفة داخل الحقول الحساسة.")
+            return
+        }
+        val editor = if (isTranslationPanelVisible) translationInputField else null
+        if (editor != null && editor.hasFocus()) {
+            val start = editor.selectionStart.coerceAtLeast(0)
+            val end = editor.selectionEnd.coerceAtLeast(0)
+            when (action) {
+                "copy", "cut" -> {
+                    if (start == end) {
+                        showToolbarMessage("حدد نصًا أولاً.")
+                        return
+                    }
+                    val selected = editor.text.substring(minOf(start, end), maxOf(start, end))
+                    clipboardManager.setPrimaryClip(ClipData.newPlainText("MOZERA", selected))
+                    if (action == "cut") editor.text?.delete(minOf(start, end), maxOf(start, end))
+                    showToolbarMessage(if (action == "cut") "تم القص" else "تم النسخ")
+                }
+                "paste" -> {
+                    val clip = clipboardManager.primaryClip?.getItemAt(0)
+                        ?.coerceToText(this)?.toString().orEmpty()
+                    if (clip.isBlank()) showToolbarMessage("الحافظة فارغة.")
+                    else editor.text?.replace(minOf(start, end), maxOf(start, end), clip)
+                }
+            }
+            translationDraft = editor.text?.toString().orEmpty()
+            return
+        }
+        val connection = currentInputConnection ?: return
+        when (action) {
+            "copy", "cut" -> {
+                val selected = connection.getSelectedText(0)?.toString().orEmpty()
+                if (selected.isBlank()) {
+                    showToolbarMessage("حدد نصًا أولاً.")
+                    return
+                }
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("MOZERA", selected))
+                if (action == "cut") connection.commitText("", 1)
+                showToolbarMessage(if (action == "cut") "تم القص" else "تم النسخ")
+            }
+            "paste" -> {
+                val clip = clipboardManager.primaryClip?.getItemAt(0)
+                    ?.coerceToText(this)?.toString().orEmpty()
+                if (clip.isBlank()) showToolbarMessage("الحافظة فارغة.")
+                else connection.commitText(clip, 1)
+            }
         }
     }
 
