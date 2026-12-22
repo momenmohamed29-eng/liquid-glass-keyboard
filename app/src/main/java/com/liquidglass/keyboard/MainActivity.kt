@@ -63,21 +63,10 @@ class MainActivity : AppCompatActivity() {
         }
         refreshLanguageStatus()
         root.addView(languageStatus)
-        root.addView(makeActionButton("إدارة لغات الكتابة والدول") {
-            val languages = KeyboardLanguages.all
-            val labels = languages.map { it.name }.toTypedArray()
-            val selectedIndex = languages.indexOfFirst { it.id == KeyboardPrefs.getLanguageId(this) }
-                .coerceAtLeast(0)
-            AlertDialog.Builder(this)
-                .setTitle("اختر لغة الكتابة")
-                .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
-                    KeyboardPrefs.setLanguageId(this, languages[which].id)
-                    refreshLanguageStatus()
-                    dialog.dismiss()
-                }
-                .setNegativeButton("إغلاق", null)
-                .show()
-        })
+        val languageButton = makeActionButton("إدارة لغات الكتابة والدول") {
+            showLanguageDialog(languageStatus)
+        }
+        root.addView(languageButton)
 
         val heightValue = TextView(this).apply {
             setTextColor(Color.WHITE)
@@ -190,6 +179,25 @@ class MainActivity : AppCompatActivity() {
 
         scroll.addView(root)
         setContentView(scroll)
+        if (intent.getBooleanExtra("open_language_settings", false)) {
+            languageButton.post { languageButton.performClick() }
+        }
+    }
+
+    private fun showLanguageDialog(status: TextView) {
+        val languages = KeyboardLanguages.all
+        val labels = languages.map { it.name }.toTypedArray()
+        val selectedIndex = languages.indexOfFirst { it.id == KeyboardPrefs.getLanguageId(this) }
+            .coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("اختر لغة الكتابة")
+            .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
+                KeyboardPrefs.setLanguageId(this, languages[which].id)
+                status.text = "لغة الكتابة الحالية: ${languages[which].name}"
+                dialog.dismiss()
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
     }
 
     private fun makeActionButton(label: String, onClick: () -> Unit): Button {
