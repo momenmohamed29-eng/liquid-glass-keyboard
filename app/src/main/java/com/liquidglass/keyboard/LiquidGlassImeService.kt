@@ -930,9 +930,9 @@ class LiquidGlassImeService : InputMethodService() {
         if (captured.isEmpty()) return
         val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
         val previous = prefs.getString("text_history", "").orEmpty()
-            .split('\\u001F').filter { it.isNotBlank() }
+            .split('\u001F').filter { it.isNotBlank() }
         val updated = (captured + previous).distinct().take(30)
-        prefs.edit().putString("text_history", updated.joinToString("\\u001F")).apply()
+        prefs.edit().putString("text_history", updated.joinToString("\u001F")).apply()
         if (isClipboardPanelVisible && isInputViewShown) {
             needsInputViewRefresh = true
             handler.postDelayed({
