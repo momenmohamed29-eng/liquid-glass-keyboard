@@ -6,7 +6,7 @@ package com.liquidglass.keyboard
  */
 internal object AutocorrectEngine {
     fun correction(word: String, candidates: List<String>, isArabic: Boolean): String? {
-        if (word.length < 4 || word.any { it.isDigit() } ||
+        if (word.length < 3 || word.any { it.isDigit() } ||
             word.any { it in "@._%+-/" } || word.any { it.isWhitespace() }
         ) return null
         if (!isArabic && word.firstOrNull()?.isUpperCase() == true) return null
@@ -39,6 +39,16 @@ internal object AutocorrectEngine {
 
     private fun editDistance(left: String, right: String): Int {
         if (kotlin.math.abs(left.length - right.length) > 2) return 3
+        if (left.length == right.length) {
+            val differences = left.indices.filter { left[it] != right[it] }
+            if (differences.size == 2) {
+                val first = differences[0]
+                val second = differences[1]
+                if (second == first + 1 && left[first] == right[second] &&
+                    left[second] == right[first]
+                ) return 1
+            }
+        }
         var previous = IntArray(right.length + 1) { it }
         var current = IntArray(right.length + 1)
         for (i in left.indices) {
