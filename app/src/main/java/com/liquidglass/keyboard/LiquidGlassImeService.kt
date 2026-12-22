@@ -127,6 +127,8 @@ class LiquidGlassImeService : InputMethodService() {
     private var isQuickSettingsVisible = false
     private var isClipboardPanelVisible = false
     private var translationResult: String? = null
+    private var translationSourceText: String = ""
+    private var isTranslationPanelVisible = false
     private var isVoicePanelVisible = false
     private var voiceRecognizer: SpeechRecognizer? = null
     private var voiceIsListening = false
@@ -242,7 +244,9 @@ class LiquidGlassImeService : InputMethodService() {
         toolbarView = topBar
         root.addView(topBar)
 
-        if (isQuickSettingsVisible) {
+        if (isTranslationPanelVisible) {
+            root.addView(createTranslationPanel())
+        } else if (isQuickSettingsVisible) {
             root.addView(createQuickSettingsPanel())
         }
         if (isClipboardPanelVisible) {
@@ -836,6 +840,71 @@ class LiquidGlassImeService : InputMethodService() {
         return panel
     }
 
+    private fun createTranslationPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = glassPanelDrawable(dp(16), true)
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = "الترجمة"
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        header.addView(makeActionButton("×") {
+            isTranslationPanelVisible = false
+            translationResult = null
+            setInputView(onCreateInputView())
+        }, LinearLayout.LayoutParams(dp(40), dp(38)))
+        panel.addView(header)
+        panel.addView(TextView(this).apply {
+            text = if (translationSourceText.isBlank()) {
+                "اكتب النص في المحادثة أو حدده، ثم افتح الترجمة."
+            } else translationSourceText
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = glassKeyDrawable(false, false)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(makeActionButton("ترجمة النص") {
+            if (translationSourceText.isBlank()) {
+                showToolbarMessage("اكتب النص أو حدده أولاً للترجمة.")
+            } else {
+                translateInKeyboard(translationSourceText)
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
+            topMargin = dp(6)
+        })
+        translationResult?.takeIf { it.isNotBlank() }?.let { translated ->
+            panel.addView(TextView(this).apply {
+                text = translated
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                background = glassKeyDrawable(false, false)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(6)
+            })
+            panel.addView(makeActionButton("إدراج الترجمة") {
+                currentInputConnection?.commitText(translated, 1)
+                translationResult = null
+                translationSourceText = ""
+                isTranslationPanelVisible = false
+                setInputView(onCreateInputView())
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                topMargin = dp(6)
+            })
+        }
+        return panel
+    }
+
     private fun runToolbarAction(action: String) {
         when (action) {
             "translate" -> {
@@ -848,13 +917,12 @@ class LiquidGlassImeService : InputMethodService() {
                     return
                 }
                 val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
-                val text = if (selected.isNotBlank()) selected else
+                translationSourceText = if (selected.isNotBlank()) selected else
                     currentInputConnection?.getTextBeforeCursor(500, 0)?.toString().orEmpty()
-                if (text.isBlank()) {
-                    showToolbarMessage("اكتب النص أو حدده أولاً للترجمة")
-                } else {
-                    translateInKeyboard(text)
-                }
+                translationResult = null
+                isQuickSettingsVisible = false
+                isTranslationPanelVisible = true
+                setInputView(onCreateInputView())
             }
             "stickers" -> {
                 isStickerPanelVisible = true
@@ -928,7 +996,8 @@ class LiquidGlassImeService : InputMethodService() {
                             !KeyboardPrefs.isTranslationEnabled(this)
                         ) return@translateSuccess
                         translationResult = translated
-                        isQuickSettingsVisible = true
+                        isQuickSettingsVisible = false
+                        isTranslationPanelVisible = true
                         setInputView(onCreateInputView())
                     }
                     .addOnFailureListener translateFailure@{ error ->
