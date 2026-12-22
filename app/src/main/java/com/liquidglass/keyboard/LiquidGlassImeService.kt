@@ -325,7 +325,6 @@ class LiquidGlassImeService : InputMethodService() {
                 setTextColor(Color.WHITE)
                 setShadowLayer(dp(3).toFloat(), 0f, 0f, 0x99FF263F.toInt())
             }
-            alpha = if (spacebarContent.isBlank()) 0.92f else 1f
             contentDescription = if (spacebarContent == "M") "MOZERA" else "Space"
         }
         spacebarMarkView = spaceBtn.takeIf { spacebarContent == "M" }
