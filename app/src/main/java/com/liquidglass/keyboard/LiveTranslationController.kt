@@ -69,6 +69,12 @@ class LiveTranslationController(
     private val readyKeys = mutableSetOf<String>()
     private val loadingKeys = mutableSetOf<String>()
     private val latestWhileLoading = mutableMapOf<String, PendingTranslation>()
+    private val failedModelKeys = mutableSetOf<String>()
+
+    fun retry(text: String, source: String, target: String) {
+        failedModelKeys.remove("$source>$target")
+        request(text, source, target)
+    }
 
     private fun translateResolved(text: String, source: String, target: String, id: Int) {
         if (source == target) {
@@ -76,6 +82,10 @@ class LiveTranslationController(
             return
         }
         val key = "$source>$target"
+        if (key in failedModelKeys) {
+            if (id == requestId) onError("تعذر تجهيز حزمة اللغة. اضغط إعادة المحاولة بعد عودة الإنترنت.")
+            return
+        }
         val translator = translators.getOrPut(key) {
             Translation.getClient(
                 TranslatorOptions.Builder()
@@ -106,6 +116,7 @@ class LiveTranslationController(
             }
             .addOnFailureListener { error ->
                 loadingKeys.remove(key)
+                failedModelKeys.add(key)
                 val latest = latestWhileLoading.remove(key)
                 if (!closed && latest?.requestId == requestId) {
                     onError(error.localizedMessage ?: "تعذر تجهيز حزمة اللغة.")
@@ -140,5 +151,6 @@ class LiveTranslationController(
         readyKeys.clear()
         loadingKeys.clear()
         latestWhileLoading.clear()
+        failedModelKeys.clear()
     }
 }
