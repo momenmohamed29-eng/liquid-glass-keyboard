@@ -192,6 +192,15 @@ class MainActivity : AppCompatActivity() {
         tools.addView(settingSwitch("إظهار اقتراحات الكلمات والعبارات", KeyboardPrefs.isShowSuggestionsEnabled(this)) {
             KeyboardPrefs.setShowSuggestionsEnabled(this, it)
         })
+        tools.addView(settingSwitch("التصحيح التلقائي للكلمات", KeyboardPrefs.isAutocorrectEnabled(this)) {
+            KeyboardPrefs.setAutocorrectEnabled(this, it)
+            notifyKeyboardSettingsChanged()
+        })
+        tools.addView(settingSwitch("تصحيح الهمزات العربية بشكل مستقل", KeyboardPrefs.isArabicHamzaNormalizationEnabled(this)) {
+            KeyboardPrefs.setArabicHamzaNormalizationEnabled(this, it)
+            notifyKeyboardSettingsChanged()
+        })
+        tools.addView(infoRow("التصحيح", "التصحيح التلقائي والهمزات خياران منفصلان. التصحيح المحافظ يتجنب الإيميلات والأرقام والكلمات غير المؤكدة."))
         tools.addView(settingSwitch("تعلّم الكلمات التي أكرر كتابتها", KeyboardPrefs.isPersonalLearningEnabled(this)) {
             KeyboardPrefs.setPersonalLearningEnabled(this, it)
         })
