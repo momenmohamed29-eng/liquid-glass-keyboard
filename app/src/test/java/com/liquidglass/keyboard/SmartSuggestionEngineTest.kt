@@ -66,4 +66,16 @@ class SmartSuggestionEngineTest {
         assertTrue(SmartSuggestionEngine.offlineWords(false).isNotEmpty())
     }
 
+    @Test
+    fun offlineFallbackProducesArabicAndEnglishCompletions() {
+        val english = SmartSuggestionEngine.suggest(
+            "key", false, SmartSuggestionEngine.offlineWords(false)
+        )
+        val arabic = SmartSuggestionEngine.suggest(
+            "النهار", true, SmartSuggestionEngine.offlineWords(true)
+        )
+        assertTrue(english.any { it.text == "keyboard" })
+        assertTrue(arabic.any { it.text == "النهارده" })
+    }
+
 }
