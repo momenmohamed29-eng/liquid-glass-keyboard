@@ -367,18 +367,27 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun translationModelCodes(): List<String> {
+        val preferred = listOf("ar", "en", "fr", "de", "es", "it", "pt", "ru", "ja", "zh", "hi", "tr", "nl", "pl", "uk", "id")
+        val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().toSet()
+        return preferred.filter { it in supported }
+    }
+
     private fun showTranslationSettings() {
-        val values = arrayOf("auto", "ar", "en")
-        val labels = arrayOf("تلقائي: عكس لغة النص", "العربية", "English")
+        val values = arrayOf("auto", "ar", "en", "fr", "de", "es", "it", "pt", "ru", "ja", "zh", "hi", "tr")
+        val labels = values.map { code ->
+            if (code == "auto") "تلقائي حسب لغة الكتابة"
+            else java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale("ar"))
+        }.toTypedArray()
         val selected = values.indexOf(KeyboardPrefs.getTranslationTarget(this)).coerceAtLeast(0)
         AlertDialog.Builder(this)
             .setTitle("لغة الترجمة المستهدفة")
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 KeyboardPrefs.setTranslationTarget(this, values[which])
                 dialog.dismiss()
-                android.widget.Toast.makeText(this, "تم حفظ إعداد الترجمة.", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this, "تم حفظ لغة الترجمة.", android.widget.Toast.LENGTH_SHORT).show()
             }
-            .setNeutralButton("تنزيل اللغتين") { _, _ -> downloadTranslationModels() }
+            .setNeutralButton("تنزيل حزم اللغات") { _, _ -> downloadTranslationModels() }
             .setNegativeButton("إغلاق", null)
             .show()
     }
@@ -386,51 +395,81 @@ class MainActivity : AppCompatActivity() {
     private fun downloadTranslationModels() {
         val manager = RemoteModelManager.getInstance()
         val conditions = DownloadConditions.Builder().build()
-        val models = listOf(
-            TranslateRemoteModel.Builder("ar").build(),
-            TranslateRemoteModel.Builder("en").build()
-        )
+        val codes = translationModelCodes()
+        if (codes.isEmpty()) {
+            android.widget.Toast.makeText(this, "لا توجد حزم ترجمة مدعومة في هذه النسخة.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         var finished = 0
         var failed = 0
-        android.widget.Toast.makeText(this, "بدأ تنزيل نماذج الترجمة العربية والإنجليزية…", android.widget.Toast.LENGTH_LONG).show()
-        models.forEach { model ->
-            manager.download(model, conditions)
-                .addOnSuccessListener {
-                    finished += 1
-                    if (finished + failed == models.size) {
-                        val message = if (failed == 0) "تم تنزيل نماذج الترجمة بنجاح."
-                            else "اكتمل التنزيل مع تعذر تنزيل نموذج واحد."
-                        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(
+            this, "بدأ تجهيز ${codes.size} حزمة لغة. قد يستغرق التنزيل بعض الوقت.",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+        codes.forEach { code ->
+            val model = TranslateRemoteModel.Builder(code).build()
+            runCatching {
+                manager.download(model, conditions)
+                    .addOnSuccessListener {
+                        finished++
+                        if (finished + failed == codes.size) {
+                            android.widget.Toast.makeText(
+                                this, "اكتمل تجهيز حزم اللغات: $finished نجحت، $failed تعذرت.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
-                }
-                .addOnFailureListener {
-                    failed += 1
-                    if (finished + failed == models.size) {
-                        android.widget.Toast.makeText(this, "تعذر تنزيل بعض النماذج. تحقق من الاتصال وحاول مجددًا.", android.widget.Toast.LENGTH_LONG).show()
+                    .addOnFailureListener {
+                        failed++
+                        if (finished + failed == codes.size) {
+                            android.widget.Toast.makeText(
+                                this, "اكتمل التنزيل جزئيًا: $finished نجحت، $failed تعذرت.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
+            }.onFailure {
+                failed++
+                if (finished + failed == codes.size) {
+                    android.widget.Toast.makeText(this, "تعذر تنزيل بعض حزم الترجمة.", android.widget.Toast.LENGTH_LONG).show()
                 }
+            }
         }
     }
 
     private fun showTranslationModelManager() {
         val manager = RemoteModelManager.getInstance()
-        val arabic = TranslateRemoteModel.Builder("ar").build()
-        val english = TranslateRemoteModel.Builder("en").build()
-        manager.isModelDownloaded(arabic).addOnSuccessListener { arReady ->
-            manager.isModelDownloaded(english).addOnSuccessListener { enReady ->
-                val labels = arrayOf(
-                    "العربية: " + if (arReady) "تم التنزيل" else "غير محمّلة",
-                    "الإنجليزية: " + if (enReady) "تم التنزيل" else "غير محمّلة"
-                )
-                AlertDialog.Builder(this).setTitle("حالة نماذج الترجمة")
-                    .setMessage(labels.joinToString("\n"))
-                    .setPositiveButton("تنزيل/تحديث") { _, _ -> downloadTranslationModels() }
-                    .setNegativeButton("إغلاق", null)
-                    .show()
-            }
-        }.addOnFailureListener {
-            android.widget.Toast.makeText(this, "تعذر قراءة حالة نماذج الترجمة.", android.widget.Toast.LENGTH_SHORT).show()
+        val codes = translationModelCodes()
+        if (codes.isEmpty()) return
+        val states = mutableMapOf<String, Boolean>()
+        var remaining = codes.size
+        codes.forEach { code ->
+            val model = TranslateRemoteModel.Builder(code).build()
+            manager.isModelDownloaded(model)
+                .addOnSuccessListener { ready ->
+                    states[code] = ready
+                    remaining--
+                    if (remaining == 0) showTranslationModelStatus(codes, states)
+                }
+                .addOnFailureListener {
+                    states[code] = false
+                    remaining--
+                    if (remaining == 0) showTranslationModelStatus(codes, states)
+                }
         }
+    }
+
+    private fun showTranslationModelStatus(codes: List<String>, states: Map<String, Boolean>) {
+        val labels = codes.map { code ->
+            val name = java.util.Locale.forLanguageTag(code)
+                .getDisplayLanguage(java.util.Locale("ar"))
+            "$name: " + if (states[code] == true) "جاهزة" else "غير محمّلة"
+        }
+        AlertDialog.Builder(this).setTitle("حزم الترجمة")
+            .setMessage(labels.joinToString("\n"))
+            .setPositiveButton("تنزيل الحزم") { _, _ -> downloadTranslationModels() }
+            .setNegativeButton("إغلاق", null)
+            .show()
     }
 
     override fun onResume() {
