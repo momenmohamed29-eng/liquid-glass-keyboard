@@ -98,8 +98,8 @@ object KeyboardPrefs {
         prefs(context).edit().putBoolean(KEY_SPACE_SWIPE_LANGUAGE, enabled).apply()
     }
 
-    val defaultToolbarActions = listOf("translate", "clipboard", "save_snippet", "voice", "settings", "emoji", "stickers", "text_edit")
-    val allToolbarActions = listOf("translate", "clipboard", "emoji", "stickers", "text_edit", "save_snippet", "voice", "settings")
+    val defaultToolbarActions = listOf("clipboard", "copy", "cut", "paste", "translate", "voice", "settings", "emoji", "text_edit", "save_snippet")
+    val allToolbarActions = listOf("clipboard", "copy", "cut", "paste", "translate", "emoji", "text_edit", "save_snippet", "voice", "settings")
 
     fun getToolbarActions(context: Context): List<String> {
         val saved = prefs(context).getString(KEY_TOOLBAR_ACTIONS, null) ?: return defaultToolbarActions
@@ -113,10 +113,10 @@ object KeyboardPrefs {
     }
 
     fun getToolbarVisibleCount(context: Context): Int =
-        prefs(context).getInt(KEY_TOOLBAR_VISIBLE_COUNT, 5).coerceIn(2, 8)
+        prefs(context).getInt(KEY_TOOLBAR_VISIBLE_COUNT, 5).coerceIn(1, 5)
 
     fun setToolbarVisibleCount(context: Context, count: Int) {
-        prefs(context).edit().putInt(KEY_TOOLBAR_VISIBLE_COUNT, count.coerceIn(2, 8)).apply()
+        prefs(context).edit().putInt(KEY_TOOLBAR_VISIBLE_COUNT, count.coerceIn(1, 5)).apply()
     }
 
     // Visual profiles affect key shape and surface only, not letter order.
