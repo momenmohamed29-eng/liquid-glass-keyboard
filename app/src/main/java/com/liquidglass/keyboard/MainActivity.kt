@@ -141,9 +141,11 @@ class MainActivity : AppCompatActivity() {
         val appearance = section("المظهر والراحة", "ضبط حجم المفاتيح وهدوء الواجهة")
         addSlider(appearance, "ارتفاع المفاتيح", KeyboardPrefs.getKeyHeightDp(this), 42, 74, " dp") {
             KeyboardPrefs.setKeyHeightDp(this, it)
+            refreshLiveKeyboardPreview()
         }
         addSlider(appearance, "شفافية الزجاج في التطبيق ولوحة المفاتيح", KeyboardPrefs.getGlassOpacity(this), 0, 100, "%") {
             KeyboardPrefs.setGlassOpacity(this, it)
+            refreshLiveKeyboardPreview()
         }
         // Native background blur is requested by the IME window when supported.
         // Its availability is managed by Android at runtime; transparency remains user-adjustable here.
@@ -175,9 +177,11 @@ class MainActivity : AppCompatActivity() {
 
         appearance.addView(settingSwitch("إظهار صف الأرقام العلوي", KeyboardPrefs.isShowNumRow(this)) {
             KeyboardPrefs.setShowNumRow(this, it)
+            refreshLiveKeyboardPreview()
         })
         appearance.addView(settingSwitch("استخدام الأرقام العربية ٠١٢٣", KeyboardPrefs.isArabicDigits(this)) {
             KeyboardPrefs.setArabicDigits(this, it)
+            refreshLiveKeyboardPreview()
         })
         appearance.addView(settingSwitch("اهتزاز خفيف عند الضغط", KeyboardPrefs.isHapticEnabled(this)) {
             KeyboardPrefs.setHapticEnabled(this, it)
