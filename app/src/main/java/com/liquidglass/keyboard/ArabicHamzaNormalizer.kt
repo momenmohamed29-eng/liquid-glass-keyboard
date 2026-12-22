@@ -24,9 +24,19 @@ internal object ArabicHamzaNormalizer {
         "مسؤول" to "مسؤول"
     )
 
+    private val normalizedCorrections = corrections.entries
+        .associate { (source, corrected) ->
+            KeyboardTextNormalizer.normalize(source) to corrected
+        }
+
     fun normalizeWord(word: String): String {
         if (word.isBlank() || word.any { it.isDigit() || it in "@._%+-/" }) return word
-        val key = KeyboardTextNormalizer.normalize(word)
-        return corrections[key] ?: word
+
+        // Prefer the exact dictionary spelling, then fall back to the shared
+        // normalized key so changes to the normalizer cannot silently disable
+        // the explicit Arabic correction table.
+        return corrections[word]
+            ?: normalizedCorrections[KeyboardTextNormalizer.normalize(word)]
+            ?: word
     }
 }
