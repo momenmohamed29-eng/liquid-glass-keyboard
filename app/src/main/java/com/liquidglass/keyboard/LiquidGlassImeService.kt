@@ -1535,12 +1535,41 @@ class LiquidGlassImeService : InputMethodService() {
 
         val snippetPrefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
         val pinnedSnippets = snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet()
-        val saved = (snippetPrefs.getStringSet("items", emptySet()) ?: emptySet())
+        val allSaved = (snippetPrefs.getStringSet("items", emptySet()) ?: emptySet())
             .sortedWith(compareByDescending<String> { it in pinnedSnippets }.thenBy { it })
+        val folders = ClipboardFolderPolicy.sanitizeFolders(
+            snippetPrefs.getStringSet("folders", emptySet()) ?: emptySet()
+        ).toList()
+        val assignments = getSnippetFolderAssignments()
+        val activeFolder = snippetPrefs.getString("active_folder", "*") ?: "*"
+        val saved = ClipboardFolderPolicy.filterByFolder(
+            allSaved, assignments, activeFolder.takeUnless { it == "*" }
+        )
         panel.addView(sectionLabel("النصوص المحفوظة"))
         panel.addView(makeClipboardActionButton("▤  إدارة المجلدات والتصنيفات") {
             showClipboardFolderManager()
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+        panel.addView(sectionLabel("المجلدات"))
+        val folderRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        (listOf("*") + folders).forEach { folder ->
+            val label = if (folder == "*") "الكل" else folder
+            folderRow.addView(makeClipboardActionButton(
+                (if (activeFolder == folder) "✓ " else "") + label
+            ) {
+                snippetPrefs.edit().putString("active_folder", folder).apply()
+                setInputView(onCreateInputView())
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
+                leftMargin = dp(3)
+                rightMargin = dp(3)
+            })
+        }
+        panel.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(folderRow)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
         panel.addView(sectionLabel("اضغط لإدراج النص، واستخدم أدواته لتعديله أو تصنيفه أو تثبيته"))
         if (saved.isEmpty()) {
             panel.addView(TextView(this).apply {
