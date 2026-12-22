@@ -12,8 +12,8 @@ object ClipboardHistoryCodec {
     fun mergeLatest(captured: List<String>, previous: List<String>, limit: Int = 30): List<String> {
         if (limit <= 0) return emptyList()
         return (captured.asSequence() + previous.asSequence())
-            .map(String::trim)
-            .filter(String::isNotEmpty)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
             .distinct()
             .take(limit)
             .toList()
