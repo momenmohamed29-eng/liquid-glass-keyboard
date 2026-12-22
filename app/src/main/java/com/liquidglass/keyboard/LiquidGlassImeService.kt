@@ -885,7 +885,8 @@ class LiquidGlassImeService : InputMethodService() {
         val selectedText = connection?.getSelectedText(0)?.toString().orEmpty().trim()
         val selected = if (selectedText.isNotBlank()) selectedText else {
             val before = connection?.getTextBeforeCursor(500, 0)?.toString().orEmpty().trim()
-            before.substringAfterLast(Regex("[\\n.!؟?]")).trim().ifBlank { before }
+            val lastBoundary = Regex("[\\\\n.!؟?]").findAll(before).lastOrNull()?.range?.last
+            if (lastBoundary == null) before else before.substring(lastBoundary + 1).trim().ifBlank { before }
         }
         if (selected.isBlank()) {
             showToolbarMessage("اكتب نصًا أو حدّد جزءًا منه أولًا")
