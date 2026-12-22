@@ -108,8 +108,14 @@ class LiquidGlassImeService : InputMethodService() {
     private val symbolRows = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/"),
-        listOf("*", "\"", "'", ":", ";", "!", "?", "_", "=", "~")
+        listOf("*", "✓", "×", "÷", "=", "!", "?", ":", ";", ",")
     )
+    private val extraSymbolRows = listOf(
+        listOf("[", "]", "{", "}", "<", ">", "€", "£", "¥", "¢"),
+        listOf("_", "\\", "|", "~", "^", "°", "√", "π", "•", "…"),
+        listOf("،", "؛", "؟", "٪", "٫", "٬", "ـ", "ء", "ؤ", "ئ")
+    )
+    private var isSymbolsSecondPage = false
 
     override fun onCreateInputView(): View {
         suggestionViews.clear()
