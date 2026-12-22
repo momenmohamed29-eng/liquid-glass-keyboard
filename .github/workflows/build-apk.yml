@@ -97,7 +97,14 @@ jobs:
 
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$APK"
+          expected="$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)"
+          actual="$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')"
+          actual="$(printf '%s' "$actual" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          echo "Expected signing certificate: $expected"
+          echo "Actual APK signing certificate: $actual"
+          test "$actual" = "$expected"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
