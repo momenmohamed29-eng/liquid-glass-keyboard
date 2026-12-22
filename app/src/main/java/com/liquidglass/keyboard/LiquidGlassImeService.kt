@@ -7,6 +7,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.content.ClipData
+import android.content.ClipDescription
+import android.net.Uri
 import android.content.ClipboardManager
 import android.app.AlertDialog
 import android.graphics.Color
@@ -34,10 +36,12 @@ import android.view.ViewGroup
 import android.widget.PopupWindow
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputContentInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.HorizontalScrollView
 import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.text.InputType
 
@@ -916,7 +920,89 @@ class LiquidGlassImeService : InputMethodService() {
                 })
             }
         }
+        if (KeyboardPrefs.isSmartClipboardEnabled(this)) {
+            panel.addView(TextView(this).apply {
+                text = "الصور المحفوظة — اضغط لإدراج الصورة، واضغط مطولاً للحذف"
+                setTextColor(0xFFDDDDDF.toInt())
+                textSize = 12f
+                setPadding(dp(4), dp(10), dp(4), dp(5))
+            })
+            val imageUris = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+                .getStringSet("images", emptySet())?.toList().orEmpty()
+            if (imageUris.isEmpty()) {
+                panel.addView(makeActionButton("＋ إضافة صورة من الجهاز") {
+                    startActivity(Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        putExtra("pick_clipboard_image", true)
+                    })
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
+            } else {
+                val imageRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                imageUris.take(10).forEach { value ->
+                    val uri = Uri.parse(value)
+                    val preview = ImageView(this).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setImageURI(uri)
+                        contentDescription = "صورة محفوظة في الحافظة الذكية"
+                        background = glassKeyDrawable(false, false)
+                        setPadding(dp(3), dp(3), dp(3), dp(3))
+                        setOnClickListener { insertClipboardImage(uri) }
+                        setOnLongClickListener {
+                            val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+                            val remaining = (prefs.getStringSet("images", emptySet()) ?: emptySet())
+                                .toMutableSet().apply { remove(value) }
+                            prefs.edit().putStringSet("images", remaining).apply()
+                            setInputView(onCreateInputView())
+                            true
+                        }
+                    }
+                    imageRow.addView(preview, LinearLayout.LayoutParams(dp(68), dp(68)).apply {
+                        leftMargin = dp(4); rightMargin = dp(4)
+                    })
+                }
+                val imageScroll = HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(imageRow)
+                }
+                panel.addView(imageScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(76)))
+                panel.addView(makeActionButton("＋ إضافة صورة أخرى") {
+                    startActivity(Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        putExtra("pick_clipboard_image", true)
+                    })
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
+            }
+        }
         return panel
+    }
+
+    private fun insertClipboardImage(uri: Uri) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
+            showToolbarMessage("إدراج الصور يحتاج Android 7.1 أو أحدث.")
+            return
+        }
+        val supported = currentInputEditorInfo?.contentMimeTypes?.any {
+            it == "image/*" || it.startsWith("image/")
+        } == true
+        if (!supported) {
+            showToolbarMessage("التطبيق المفتوح لا يدعم استقبال الصور من لوحة المفاتيح.")
+            return
+        }
+        try {
+            val description = ClipDescription("MOZERA clipboard image", arrayOf("image/*"))
+            val content = InputContentInfo(uri, description, null)
+            val accepted = currentInputConnection?.commitContent(
+                content,
+                InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
+                Bundle()
+            ) == true
+            if (!accepted) showToolbarMessage("التطبيق رفض إدراج الصورة.")
+        } catch (error: Exception) {
+            showToolbarMessage("تعذر إدراج الصورة: " + (error.localizedMessage ?: "خطأ غير معروف"))
+        }
     }
 
     private fun showClipboardDialog() {
