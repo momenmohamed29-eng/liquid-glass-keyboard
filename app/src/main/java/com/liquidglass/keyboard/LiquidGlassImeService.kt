@@ -1047,7 +1047,11 @@ class LiquidGlassImeService : InputMethodService() {
             "=" -> listOf("≠", "≈", "≤", "≥")
             "%" -> listOf("‰", "٪")
             "!" -> listOf("¡", "‼")
-            else -> emptyList()
+            else -> {
+                if (key.firstOrNull()?.let { Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC } == true) {
+                    listOf(key + "َ", key + "ُ", key + "ِ", key + "ّ", key + "ْ")
+                } else emptyList()
+            }
         }.distinct()
         if (alternatives.isEmpty()) return false
         val choices = LinearLayout(this).apply {
