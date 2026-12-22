@@ -10,6 +10,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.app.AlertDialog
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.inputmethodservice.InputMethodService
@@ -70,6 +71,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var selectedEmojiCategory = "الوجوه"
     private var isStickerPanelVisible = false
     private var isQuickSettingsVisible = false
+    private var isClipboardPanelVisible = false
     private var translationResult: String? = null
     private var isVoicePanelVisible = false
     private var voiceRecognizer: SpeechRecognizer? = null
@@ -105,6 +107,10 @@ class LiquidGlassImeService : InputMethodService() {
         suggestionViews.clear()
         lastRenderedSuggestions = emptyList()
         val alpha = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 140)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window?.window?.setBackgroundBlurRadius(dp(KeyboardPrefs.getGlassBlur(this).coerceIn(0, 80)))
+        }
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
         val root = LinearLayout(this).apply {
@@ -117,16 +123,16 @@ class LiquidGlassImeService : InputMethodService() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    Color.argb(235, 34, 51, 76),
-                    Color.argb(225, 13, 22, 38),
-                    Color.argb(245, 7, 12, 23)
+                    Color.argb((154 - alpha / 5).coerceIn(120, 154), 47, 49, 54),
+                    Color.argb((137 - alpha / 5).coerceIn(105, 137), 22, 23, 27),
+                    Color.argb((166 - alpha / 5).coerceIn(130, 166), 10, 11, 14)
                 )
             ).apply {
                 cornerRadii = floatArrayOf(
                     dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(),
                     dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat()
                 )
-                setStroke(dp(1), 0x668EDCFF)
+                setStroke(dp(1), 0x66FFFFFF)
             }
             elevation = dp(8).toFloat()
         }
@@ -185,6 +191,9 @@ class LiquidGlassImeService : InputMethodService() {
         if (isQuickSettingsVisible) {
             root.addView(createQuickSettingsPanel())
         }
+        if (isClipboardPanelVisible) {
+            root.addView(createClipboardPanel())
+        }
         if (isVoicePanelVisible) {
             root.addView(createVoicePanel())
         }
@@ -226,7 +235,7 @@ class LiquidGlassImeService : InputMethodService() {
         if (!isSymbolsLayout && KeyboardPrefs.isShowNumRow(this)) {
             val numberRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -240,7 +249,7 @@ class LiquidGlassImeService : InputMethodService() {
             val arabicDigits = listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠")
             val digits = if (
                 currentLanguage.isArabic &&
-                KeyboardPrefs.isArabicDigits(this, !currentLanguage.useWesternDigitsByDefault)
+                KeyboardPrefs.isArabicDigits(this, false)
             ) arabicDigits else westernDigits
             digits.forEach { digit ->
                 numberRow.addView(makeKeyButton(digit) {
@@ -253,7 +262,7 @@ class LiquidGlassImeService : InputMethodService() {
         activeRows.forEachIndexed { rowIndex, row ->
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -282,7 +291,8 @@ class LiquidGlassImeService : InputMethodService() {
                 }, weightedKey(1.35f))
             }
 
-            row.forEach { key ->
+            val visualKeys = if (currentLanguage.isArabic) row.asReversed() else row
+            visualKeys.forEach { key ->
                 val label = if (!currentLanguage.isArabic && !isSymbolsLayout && (isShiftActive || isCapsLock)) {
                     key.uppercase()
                 } else key
@@ -341,7 +351,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
 
         val fallbackSpaceLabel = if (currentLanguage.isArabic) "مسافة" else "Space"
-        val spacebarContent = if (KeyboardPrefs.getSpacebarContent(this) == "hidden") "" else fallbackSpaceLabel
+        val spacebarContent = if (KeyboardPrefs.getSpacebarContent(this) == "hidden") "‹     ›" else "‹   $fallbackSpaceLabel   ›"
         val spaceBtn = makeKeyButton(spacebarContent) {
             currentInputConnection?.commitText(" ", 1)
         }.apply {
@@ -401,9 +411,6 @@ class LiquidGlassImeService : InputMethodService() {
         bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.5f))
         bottomRow.addView(spacer(dp(3)))
         bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        bottomRow.addView(makeActionButton("›") { switchPrimaryLanguage() }.apply {
-            contentDescription = "تغيير اللغة — الاتجاه الأيمن"
-        }, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
         if (!isEmojiPanelVisible) root.addView(bottomRow)
         updateSmartSuggestions()
 
@@ -649,17 +656,7 @@ class LiquidGlassImeService : InputMethodService() {
         addTool("ترجمة", "文") { runToolbarAction("translate") }
         addTool("الحافظة", "▣") { runToolbarAction("clipboard") }
         addTool("تعديل", "✎") { runToolbarAction("text_edit") }
-        addTool("المظهر", "⌘") {
-            val styles = arrayOf("Google", "iPhone", "Samsung")
-            val values = arrayOf("google", "ios", "samsung")
-            val selected = values.indexOf(KeyboardPrefs.getKeyboardStyle(this)).coerceAtLeast(0)
-            AlertDialog.Builder(this).setTitle("نمط لوحة المفاتيح")
-                .setSingleChoiceItems(styles, selected) { dialog, which ->
-                    KeyboardPrefs.setKeyboardStyle(this, values[which])
-                    dialog.dismiss()
-                    setInputView(onCreateInputView())
-                }.setNegativeButton("إغلاق", null).show()
-        }
+        addTool("حفظ النص", "▣") { saveSelectedSnippet() }
         addTool("الإعدادات", "⚙") {
             isQuickSettingsVisible = false
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -713,7 +710,11 @@ class LiquidGlassImeService : InputMethodService() {
                 isStickerPanelVisible = false
                 setInputView(onCreateInputView())
             }
-            "clipboard" -> showClipboardDialog()
+            "clipboard" -> {
+                isQuickSettingsVisible = false
+                isClipboardPanelVisible = true
+                setInputView(onCreateInputView())
+            }
             "text_edit" -> showTextEditDialog()
             "voice" -> launchVoiceInput()
             "settings" -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -916,15 +917,15 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val radius = dp(radiusDp).toFloat()
         val baseColors = when {
-            pressed -> intArrayOf(0xCC8BCBFF.toInt(), 0x88618CCB.toInt(), 0x66516D9B)
-            utility && style == "samsung" -> intArrayOf(0xAA78B7F8.toInt(), 0x88629CE0.toInt(), 0x66517DBB)
+            pressed -> intArrayOf(0xCCFFFFFF.toInt(), 0x888D929B.toInt(), 0x66565B63)
+            utility && style == "samsung" -> intArrayOf(0xAAC4C7CC.toInt(), 0x88858A92.toInt(), 0x66545A62)
             utility && style == "ios" -> intArrayOf(0x887A91A8.toInt(), 0x665E7188, 0x55495D76)
-            utility -> intArrayOf(0x997CCBFF.toInt(), 0x66518FD0, 0x55446FA8)
-            else -> intArrayOf(0x77FFFFFF, 0x44D9EEFF, 0x226D8FB8)
+            utility -> intArrayOf(0x99C5C8CE.toInt(), 0x667D828A, 0x5550545C)
+            else -> intArrayOf(0x77FFFFFF, 0x33E5E7EA, 0x225D626A)
         }
         val base = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, baseColors).apply {
             cornerRadius = radius
-            setStroke(dp(1), if (pressed) 0xCCFFFFFF.toInt() else 0x668FD8FF)
+            setStroke(dp(1), if (pressed) 0xCCFFFFFF.toInt() else 0x66FFFFFF)
         }
         val reflection = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -939,7 +940,7 @@ class LiquidGlassImeService : InputMethodService() {
         val rim = GradientDrawable().apply {
             cornerRadius = radius
             setColor(Color.TRANSPARENT)
-            setStroke(dp(1), if (utility) 0x668FCBFF else 0x448ECAEA)
+            setStroke(dp(1), if (utility) 0x66FFFFFF else 0x44FFFFFF)
         }
         return LayerDrawable(arrayOf(base, reflection, rim))
     }
@@ -948,10 +949,10 @@ class LiquidGlassImeService : InputMethodService() {
         val radius = dp(radiusDp).toFloat()
         val base = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x665F9BCB, 0x44314D70, 0x33202F49)
+            intArrayOf(0x66777A80, 0x44444850, 0x3323262B)
         ).apply {
             cornerRadius = radius
-            setStroke(dp(1), if (accent) 0x778FD9FF else 0x448FD9FF)
+            setStroke(dp(1), if (accent) 0x77FFFFFF else 0x44FFFFFF)
         }
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
