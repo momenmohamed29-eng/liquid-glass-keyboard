@@ -1,10 +1,10 @@
 name: Build Debug APK
 
-# Keep CI focused on the latest branch state. Older runs are canceled
-# when a newer commit arrives so rapid iterative fixes do not flood runners.
+# Serialize builds on this branch without canceling an active verification run.
+# GitHub may replace a pending run, but the running test/build is allowed to finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   push:
