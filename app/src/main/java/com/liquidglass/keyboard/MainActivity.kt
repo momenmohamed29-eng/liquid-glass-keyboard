@@ -27,13 +27,14 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(40, 64, 40, 64)
+            setPadding(22, 30, 22, 36)
         }
 
         val title = TextView(this).apply {
             text = "MOZERA"
             setTextColor(Color.WHITE)
-            textSize = 26f
+            textSize = 30f
+            letterSpacing = 0.10f
         }
         val subtitle = TextView(this).apply {
             text = "مساعد الكتابة الذكي • لوحة مفاتيح MOZERA الزجاجية"
@@ -41,8 +42,19 @@ class MainActivity : AppCompatActivity() {
             textSize = 14f
             setPadding(0, 10, 0, 32)
         }
-        root.addView(title)
-        root.addView(subtitle)
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 20, 20, 18)
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#1B2A40"), Color.parseColor("#0D1421"))).apply {
+                cornerRadius = 22f
+                setStroke(1, Color.parseColor("#6687AE"))
+            }
+            elevation = 5f
+        }
+        hero.addView(title)
+        hero.addView(subtitle)
+        root.addView(hero)
 
         root.addView(makeActionButton("1. تفعيل الكيبورد من الإعدادات") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -362,20 +374,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun makeActionButton(label: String, onClick: () -> Unit): Button {
-        val bg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 28f
-            setColor(Color.parseColor("#1D293D"))
-            setStroke(2, Color.parseColor("#55FFFFFF"))
+        val density = resources.displayMetrics.density
+        val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#263A55"), Color.parseColor("#172438"))).apply {
+            cornerRadius = 18f * density
+            setStroke((1 * density).toInt(), Color.parseColor("#6587AC"))
         }
         return Button(this).apply {
             text = label
             setTextColor(Color.WHITE)
+            textSize = 14f
+            isAllCaps = false
+            minHeight = (54 * density).toInt()
+            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (12 * density).toInt())
             background = bg
+            elevation = 2f * density
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 18 }
+            ).apply { bottomMargin = (10 * density).toInt() }
             setOnClickListener { onClick() }
         }
     }
