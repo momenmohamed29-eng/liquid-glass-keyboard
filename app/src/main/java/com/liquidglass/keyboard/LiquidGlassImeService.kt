@@ -110,10 +110,6 @@ class LiquidGlassImeService : InputMethodService() {
         }
         super.onFinishInputView(finishingInput)
     }
-            clipboardListenerRegistered = false
-        }
-        super.onFinishInputView(finishingInput)
-    }
 
     override fun onCreate() {
         super.onCreate()
