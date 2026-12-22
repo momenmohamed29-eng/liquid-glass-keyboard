@@ -3,9 +3,11 @@ package com.liquidglass.keyboard
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -15,312 +17,319 @@ import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
+/** MOZERA settings hub: grouped controls with a consistent dark/glass design system. */
 class MainActivity : AppCompatActivity() {
+    private val ink = Color.rgb(7, 10, 16)
+    private val textPrimary = Color.rgb(245, 248, 255)
+    private val textSecondary = Color.rgb(157, 177, 204)
+    private val line = Color.rgb(69, 98, 132)
+    private val accent = Color.rgb(255, 65, 83)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#070A10"))
+            setBackgroundColor(ink)
             isFillViewport = true
+            clipToPadding = false
         }
-
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 30, 22, 36)
+            setPadding(dp(18), dp(24), dp(18), dp(38))
         }
 
-        val title = TextView(this).apply {
-            text = "MOZERA"
-            setTextColor(Color.WHITE)
-            textSize = 30f
-            letterSpacing = 0.10f
-        }
-        val subtitle = TextView(this).apply {
-            text = "مساعد الكتابة الذكي • لوحة مفاتيح MOZERA الزجاجية"
-            setTextColor(Color.parseColor("#A7B4C9"))
-            textSize = 14f
-            setPadding(0, 10, 0, 32)
-        }
+        val activeLanguage = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 20, 20, 18)
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#1B2A40"), Color.parseColor("#0D1421"))).apply {
-                cornerRadius = 22f
-                setStroke(1, Color.parseColor("#6687AE"))
-            }
-            elevation = 5f
+            setPadding(dp(20), dp(22), dp(20), dp(20))
+            background = cardBackground(26, true)
+            elevation = dp(5).toFloat()
         }
-        hero.addView(title)
-        hero.addView(subtitle)
-        root.addView(hero)
+        hero.addView(TextView(this).apply {
+            text = "MOZERA"
+            setTextColor(textPrimary)
+            textSize = 29f
+            letterSpacing = 0.12f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        hero.addView(TextView(this).apply {
+            text = "KEYBOARD SETTINGS"
+            setTextColor(Color.rgb(128, 194, 235))
+            textSize = 10f
+            letterSpacing = 0.18f
+            setPadding(0, dp(3), 0, dp(10))
+        })
+        hero.addView(TextView(this).apply {
+            text = "تحكم في تجربة الكتابة والمظهر واللغات والأدوات من مكان واحد."
+            setTextColor(textSecondary)
+            textSize = 14f
+        })
+        hero.addView(TextView(this).apply {
+            text = "اللغة النشطة: ${activeLanguage.name}  •  MOZERA 2.1"
+            setTextColor(Color.rgb(184, 220, 246))
+            textSize = 12f
+            setPadding(0, dp(14), 0, 0)
+        })
+        root.addView(hero, fullWidth().apply { bottomMargin = dp(14) })
 
-        root.addView(makeActionButton("1. تفعيل الكيبورد من الإعدادات") {
+        val setup = section("البدء السريع", "تفعيل MOZERA واختيارها كلوحة المفاتيح الأساسية")
+        setup.addView(actionButton("فتح إعدادات لوحات المفاتيح", "⚙") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         })
-        root.addView(makeActionButton("2. اختيار MOZERA كلوحة افتراضية") {
+        setup.addView(actionButton("اختيار MOZERA الآن", "⌨") {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         })
+        root.addView(setup)
 
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(2, 22, 2, 8)
-            addView(TextView(this@MainActivity).apply {
-                text = "اللغات والتخطيط"
-                setTextColor(Color.WHITE)
-                textSize = 18f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = "إدارة لغات الكتابة وتوزيع المفاتيح"
-                setTextColor(Color.parseColor("#8294AD"))
-                textSize = 12f
-            })
-        })
+        val language = section("اللغات والتخطيط", "إدارة لغة الكتابة وسلوك مفاتيح التبديل")
         val languageStatus = TextView(this).apply {
-            setTextColor(Color.parseColor("#BAE6FD"))
-            textSize = 15f
-            setPadding(0, 26, 0, 10)
+            text = "لغة الكتابة الحالية: ${activeLanguage.name}"
+            setTextColor(Color.rgb(143, 211, 247))
+            textSize = 14f
+            setPadding(dp(2), dp(4), dp(2), dp(12))
         }
-        fun refreshLanguageStatus() {
-            val selected = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
-            languageStatus.text = "لغة الكتابة الحالية: ${selected.name}"
-        }
-        refreshLanguageStatus()
-        root.addView(languageStatus)
-        val languageButton = makeActionButton("إدارة لغات الكتابة والدول") {
-            showLanguageDialog(languageStatus)
-        }
-        root.addView(languageButton)
-        root.addView(makeActionButton("نمط توزيع الكيبورد وشكل المفاتيح") {
-            val options = arrayOf("Google Style", "iPhone Style", "Samsung Style")
-            val styles = arrayOf("google", "ios", "samsung")
-            val selected = styles.indexOf(KeyboardPrefs.getKeyboardStyle(this)).coerceAtLeast(0)
-            AlertDialog.Builder(this)
-                .setTitle("اختر النمط الأقرب لتعودك")
-                .setSingleChoiceItems(options, selected) { dialog, which ->
-                    KeyboardPrefs.setKeyboardStyle(this, styles[which])
+        language.addView(languageStatus)
+        language.addView(actionButton("إدارة لغات الكتابة", "🌐") { showLanguageDialog(languageStatus) })
+        language.addView(actionButton("اختيار شكل توزيع المفاتيح", "▦") {
+            val labels = arrayOf("Google Style", "iPhone Style", "Samsung Style")
+            val values = arrayOf("google", "ios", "samsung")
+            val selected = values.indexOf(KeyboardPrefs.getKeyboardStyle(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this).setTitle("نمط لوحة المفاتيح")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    KeyboardPrefs.setKeyboardStyle(this, values[which])
                     dialog.dismiss()
-                }
-                .setNegativeButton("إغلاق", null)
-                .show()
+                }.setNegativeButton("إغلاق", null).show()
         })
-        root.addView(makeActionButton("تخصيص وظيفة زر اللغة") {
-            val options = arrayOf("التبديل الفوري للغة التالية", "فتح قائمة اللغات")
+        language.addView(actionButton("وظيفة زر تبديل اللغة", "⇄") {
+            val labels = arrayOf("التبديل الفوري للغة التالية", "فتح قائمة اللغات")
             val selected = if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") 1 else 0
-            AlertDialog.Builder(this)
-                .setTitle("عند الضغط على زر 🌐")
-                .setSingleChoiceItems(options, selected) { dialog, which ->
+            AlertDialog.Builder(this).setTitle("زر اللغة")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
                     KeyboardPrefs.setLanguageButtonAction(this, if (which == 1) "picker" else "switch")
                     dialog.dismiss()
-                }
-                .setNegativeButton("إغلاق", null)
-                .show()
+                }.setNegativeButton("إغلاق", null).show()
         })
-        root.addView(makeSwitch(
-            "السحب أفقيًا على زر المسافة للتبديل بين اللغات",
-            KeyboardPrefs.isSpaceSwipeLanguageEnabled(this)
-        ) { KeyboardPrefs.setSpaceSwipeLanguageEnabled(this, it) })
-
-        root.addView(makeActionButton("محتوى زر المسافة") {
-            val modes = arrayOf("إظهار اسم اللغة", "إخفاء النص")
+        language.addView(settingSwitch("السحب على زر المسافة لتبديل اللغة", KeyboardPrefs.isSpaceSwipeLanguageEnabled(this)) {
+            KeyboardPrefs.setSpaceSwipeLanguageEnabled(this, it)
+        })
+        language.addView(actionButton("محتوى زر المسافة", "␣") {
+            val labels = arrayOf("إظهار اسم اللغة", "إخفاء النص")
             val values = arrayOf("language", "hidden")
             val selected = values.indexOf(KeyboardPrefs.getSpacebarContent(this)).coerceAtLeast(0)
-            AlertDialog.Builder(this)
-                .setTitle("ماذا يظهر على زر المسافة؟")
-                .setSingleChoiceItems(modes, selected) { dialog, which ->
+            AlertDialog.Builder(this).setTitle("زر المسافة")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
                     KeyboardPrefs.setSpacebarContent(this, values[which])
                     dialog.dismiss()
-                }
-                .setNegativeButton("إغلاق", null)
-                .show()
+                }.setNegativeButton("إغلاق", null).show()
         })
+        root.addView(language)
 
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(2, 22, 2, 8)
-            addView(TextView(this@MainActivity).apply {
-                text = "المظهر والتجربة"
-                setTextColor(Color.WHITE)
-                textSize = 18f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = "تحكم في ارتفاع المفاتيح وشفافية الزجاج"
-                setTextColor(Color.parseColor("#8294AD"))
-                textSize = 12f
-            })
-        })
-        val heightValue = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setPadding(0, 28, 0, 8)
+        val appearance = section("المظهر والراحة", "ضبط حجم المفاتيح وهدوء الواجهة")
+        addSlider(appearance, "ارتفاع المفاتيح", KeyboardPrefs.getKeyHeightDp(this), 42, 74, " dp") {
+            KeyboardPrefs.setKeyHeightDp(this, it)
         }
-        val heightSeek = SeekBar(this).apply {
-            max = 32
-            progress = KeyboardPrefs.getKeyHeightDp(this@MainActivity) - 42
+        addSlider(appearance, "شفافية طبقات الزجاج", KeyboardPrefs.getGlassOpacity(this), 0, 140, "") {
+            KeyboardPrefs.setGlassOpacity(this, it)
         }
-        fun refreshHeightLabel() {
-            val dp = heightSeek.progress + 42
-            heightValue.text = "ارتفاع المفاتيح: ${dp}dp"
+        addSlider(appearance, "قوة التغبيش", KeyboardPrefs.getGlassBlur(this), 0, 80, "") {
+            KeyboardPrefs.setGlassBlur(this, it)
         }
-        refreshHeightLabel()
-        heightSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                KeyboardPrefs.setKeyHeightDp(this@MainActivity, progress + 42)
-                refreshHeightLabel()
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-        root.addView(heightValue)
-        root.addView(heightSeek)
-
-        val opacityValue = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setPadding(0, 24, 0, 8)
-        }
-        val opacitySeek = SeekBar(this).apply {
-            max = 140
-            progress = KeyboardPrefs.getGlassOpacity(this@MainActivity)
-        }
-        fun refreshOpacityLabel() {
-            val pct = (opacitySeek.progress * 100) / 255
-            opacityValue.text = "كثافة الزجاج (الشفافية): ${pct}%"
-        }
-        refreshOpacityLabel()
-        opacitySeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                KeyboardPrefs.setGlassOpacity(this@MainActivity, progress)
-                refreshOpacityLabel()
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-        root.addView(opacityValue)
-        root.addView(opacitySeek)
-
-        val blurValue = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setPadding(0, 24, 0, 8)
-        }
-        val blurSeek = SeekBar(this).apply {
-            max = 80
-            progress = KeyboardPrefs.getGlassBlur(this@MainActivity)
-        }
-        fun refreshBlurLabel() {
-            blurValue.text = "قوة التغبيش (Android 12+): ${blurSeek.progress}"
-        }
-        refreshBlurLabel()
-        blurSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                KeyboardPrefs.setGlassBlur(this@MainActivity, progress)
-                refreshBlurLabel()
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-        root.addView(blurValue)
-        root.addView(blurSeek)
-
-        root.addView(makeSwitch("إظهار صف الأرقام العلوي", KeyboardPrefs.isShowNumRow(this)) {
+        appearance.addView(settingSwitch("إظهار صف الأرقام العلوي", KeyboardPrefs.isShowNumRow(this)) {
             KeyboardPrefs.setShowNumRow(this, it)
         })
-        root.addView(makeSwitch("أرقام عربية (٠١٢٣٤٥٦٧٨٩)", KeyboardPrefs.isArabicDigits(this)) {
+        appearance.addView(settingSwitch("استخدام الأرقام العربية ٠١٢٣", KeyboardPrefs.isArabicDigits(this)) {
             KeyboardPrefs.setArabicDigits(this, it)
         })
-        root.addView(makeSwitch("اهتزاز اللمس والمسح المطوّل", KeyboardPrefs.isHapticEnabled(this)) {
+        appearance.addView(settingSwitch("اهتزاز خفيف عند الضغط", KeyboardPrefs.isHapticEnabled(this)) {
             KeyboardPrefs.setHapticEnabled(this, it)
         })
-        root.addView(makeSwitch("تقليل الحركة والمؤثرات لتجربة هادئة", KeyboardPrefs.isReducedMotionEnabled(this)) {
+        appearance.addView(settingSwitch("تقليل الحركة والمؤثرات البصرية", KeyboardPrefs.isReducedMotionEnabled(this)) {
             KeyboardPrefs.setReducedMotionEnabled(this, it)
         })
-        root.addView(makeSwitch("إظهار شريط اقتراحات الكلمات", KeyboardPrefs.isShowSuggestionsEnabled(this)) {
+        root.addView(appearance)
+
+        val tools = section("شريط الأدوات والاقتراحات", "اختيار الأدوات التي تظهر أعلى لوحة المفاتيح")
+        tools.addView(actionButton("تخصيص ترتيب وأدوات الشريط", "☷") { showToolbarCustomizer() })
+        tools.addView(settingSwitch("إظهار اقتراحات الكلمات والعبارات", KeyboardPrefs.isShowSuggestionsEnabled(this)) {
             KeyboardPrefs.setShowSuggestionsEnabled(this, it)
         })
+        root.addView(tools)
 
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(2, 22, 2, 8)
-            addView(TextView(this@MainActivity).apply {
-                text = "هوية MOZERA"
-                setTextColor(Color.WHITE)
-                textSize = 18f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = "شعار التطبيق وأيقونته"
-                setTextColor(Color.parseColor("#8294AD"))
-                textSize = 12f
-            })
-        })
-        val iconStatus = TextView(this).apply {
-            setTextColor(Color.parseColor("#BAE6FD"))
-            textSize = 15f
-            setPadding(0, 28, 0, 12)
-        }
-        fun refreshIconStatus() {
-            val current = AppIconManager.currentIcon(this)
-            iconStatus.text = "أيقونة التطبيق الحالية: ${current.name}"
-        }
-        refreshIconStatus()
-        root.addView(iconStatus)
+        val smart = section("الصوت والترجمة", "تجربة مدمجة داخل MOZERA")
+        smart.addView(infoRow("الإملاء الصوتي", "واجهة التسجيل ومراجعة النص داخل MOZERA. يحتاج الميكروفون إلى إذن الاستخدام، وقد يعتمد التعرف على خدمة الكلام المتاحة بالجهاز."))
+        smart.addView(infoRow("الترجمة", "الترجمة تتم داخل واجهة الكيبورد باستخدام نموذج ML Kit. قد يحتاج تنزيل النموذج لأول مرة إلى اتصال بالإنترنت."))
+        smart.addView(infoRow("مراجعة النص", "النص الصوتي لا يُدرج تلقائيًا؛ تقدر تراجعه وتعدّله قبل إدخاله في التطبيق المفتوح."))
+        root.addView(smart)
 
-        iconStatus.text = "أيقونة MOZERA الموحدة مفعّلة"
+        val privacy = section("الخصوصية والتحكم", "حماية الحقول الحساسة وتقليل البيانات المعالجة")
+        privacy.addView(infoRow("حقول كلمات المرور", "يتم تعطيل اقتراحات الكتابة تلقائيًا في حقول كلمات المرور المعروفة. لا تستخدم الإملاء الصوتي داخل الحقول الحساسة."))
+        privacy.addView(infoRow("التحكم في الاقتراحات", "يمكن إيقاف شريط الاقتراحات من قسم شريط الأدوات والاقتراحات."))
+        root.addView(privacy)
+
+        val identity = section("حول MOZERA", "هوية التطبيق وإصدار البناء")
+        identity.addView(infoRow("الإصدار", "MOZERA 2.1 • Android Keyboard"))
+        identity.addView(infoRow("التصميم", "واجهة داكنة هادئة، تباين واضح، وحركة أقل أثناء الكتابة."))
+        root.addView(identity)
 
         scroll.addView(root)
         setContentView(scroll)
         if (intent.getBooleanExtra("open_language_settings", false)) {
-            languageButton.post { languageButton.performClick() }
+            languageStatus.post { showLanguageDialog(languageStatus) }
         }
         if (intent.getBooleanExtra("open_toolbar_customizer", false)) {
             scroll.post { showToolbarCustomizer() }
         }
     }
 
+    private fun section(title: String, description: String): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(17), dp(16), dp(15))
+            background = cardBackground(22, false)
+            elevation = dp(2).toFloat()
+        }
+        card.addView(TextView(this).apply {
+            text = title
+            setTextColor(textPrimary)
+            textSize = 18f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        card.addView(TextView(this).apply {
+            text = description
+            setTextColor(textSecondary)
+            textSize = 12f
+            setPadding(0, dp(4), 0, dp(13))
+        })
+        card.addView(android.view.View(this).apply { setBackgroundColor(line) },
+            fullWidth().apply { height = dp(1); bottomMargin = dp(10) })
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(7), 0, dp(7))
+            addView(card, fullWidth())
+        }
+    }
+
+    private fun infoRow(title: String, description: String): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(10))
+            addView(TextView(this@MainActivity).apply {
+                text = title
+                setTextColor(Color.rgb(190, 220, 245))
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = description
+                setTextColor(textSecondary)
+                textSize = 12f
+                setPadding(0, dp(4), 0, 0)
+            })
+        }
+    }
+
+    private fun actionButton(label: String, icon: String, onClick: () -> Unit): Button {
+        return Button(this).apply {
+            text = "$icon   $label"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(textPrimary)
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(48)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(39, 59, 83), Color.rgb(22, 36, 55))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(72, 106, 141))
+            }
+            layoutParams = fullWidth().apply { bottomMargin = dp(8) }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun settingSwitch(label: String, initial: Boolean, onChange: (Boolean) -> Unit): Switch {
+        return Switch(this).apply {
+            text = label
+            isChecked = initial
+            setTextColor(textPrimary)
+            textSize = 13f
+            minHeight = dp(48)
+            setPadding(dp(2), dp(5), dp(2), dp(5))
+            setOnCheckedChangeListener { _, checked -> onChange(checked) }
+        }
+    }
+
+    private fun addSlider(parent: LinearLayout, label: String, value: Int, min: Int, max: Int, suffix: String, onChange: (Int) -> Unit) {
+        val title = TextView(this).apply {
+            setTextColor(textPrimary)
+            textSize = 13f
+            setPadding(dp(2), dp(10), dp(2), dp(4))
+        }
+        val seek = SeekBar(this).apply {
+            this.max = max - min
+            progress = (value - min).coerceIn(0, this.max)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(113, 190, 235))
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+        }
+        fun refresh(progress: Int) { title.text = "$label  •  ${progress + min}$suffix" }
+        refresh(seek.progress)
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                refresh(progress)
+                if (fromUser) onChange(progress + min)
+            }
+            override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+        })
+        parent.addView(title)
+        parent.addView(seek, fullWidth().apply { bottomMargin = dp(8) })
+    }
+
+    private fun showLanguageDialog(status: TextView) {
+        val languages = KeyboardLanguages.all
+        val labels = languages.map { it.name }.toTypedArray()
+        val selected = languages.indexOfFirst { it.id == KeyboardPrefs.getLanguageId(this) }.coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("اختر لغة الكتابة")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                KeyboardPrefs.setLanguageId(this, languages[which].id)
+                status.text = "لغة الكتابة الحالية: ${languages[which].name}"
+                dialog.dismiss()
+            }.setNegativeButton("إغلاق", null).show()
+    }
+
     private fun showToolbarCustomizer() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 12, 24, 8)
+            setPadding(dp(18), dp(12), dp(18), dp(8))
         }
-        val hint = TextView(this).apply {
-            text = "اسحب ترتيب الأدوات باستخدام الأسهم، وأضف أو احذف الأدوات. الترجمة موجودة افتراضيًا ويمكنك تغييرها."
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            setPadding(0, 0, 0, 18)
-        }
-        content.addView(hint)
+        content.addView(TextView(this).apply {
+            text = "رتّب الأدوات وحدد ما يظهر في الشريط. التغييرات تحفظ تلقائيًا."
+            setTextColor(textSecondary)
+            textSize = 13f
+        })
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(rows)
-        val countLabel = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            setPadding(0, 18, 0, 4)
-        }
+        val countLabel = TextView(this).apply { setTextColor(textPrimary); textSize = 13f }
         content.addView(countLabel)
         val countSeek = SeekBar(this).apply {
             max = 5
             progress = KeyboardPrefs.getToolbarVisibleCount(this@MainActivity) - 2
         }
-        countLabel.text = "عدد الأيقونات الظاهرة: ${countSeek.progress + 2}"
+        countLabel.text = "عدد الأدوات الظاهرة: ${countSeek.progress + 2}"
         countSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                countLabel.text = "عدد الأيقونات الظاهرة: ${progress + 2}"
-                KeyboardPrefs.setToolbarVisibleCount(this@MainActivity, progress + 2)
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                countLabel.text = "عدد الأدوات الظاهرة: ${progress + 2}"
+                if (fromUser) KeyboardPrefs.setToolbarVisibleCount(this@MainActivity, progress + 2)
             }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar?) = Unit
         })
         content.addView(countSeek)
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("تخصيص شريط Liquid Glass")
-            .setView(content)
-            .setPositiveButton("تم", null)
-            .create()
+        val dialog = AlertDialog.Builder(this).setTitle("تخصيص شريط MOZERA")
+            .setView(content).setPositiveButton("تم", null)
+            .setNeutralButton("＋ إضافة أداة", null).create()
 
         fun renderRows() {
             rows.removeAllViews()
@@ -328,35 +337,34 @@ class MainActivity : AppCompatActivity() {
             actions.forEachIndexed { index, action ->
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    setPadding(0, 5, 0, 5)
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(4))
                 }
-                val label = TextView(this).apply {
+                row.addView(TextView(this).apply {
                     text = toolbarActionName(action)
-                    setTextColor(Color.WHITE)
-                    textSize = 14f
-                }
-                row.addView(label, LinearLayout.LayoutParams(0, 44, 1f))
-                fun smallButton(text: String, enabled: Boolean, click: () -> Unit) {
-                    val button = Button(this).apply {
-                        this.text = text
+                    setTextColor(textPrimary)
+                    textSize = 13f
+                }, LinearLayout.LayoutParams(0, dp(42), 1f))
+                fun smallButton(label: String, enabled: Boolean, callback: () -> Unit) {
+                    row.addView(Button(this).apply {
+                        text = label
                         isEnabled = enabled
-                        setOnClickListener { click() }
-                    }
-                    row.addView(button, LinearLayout.LayoutParams(44, 44))
+                        isAllCaps = false
+                        setOnClickListener { callback() }
+                    }, LinearLayout.LayoutParams(dp(42), dp(42)))
                 }
                 smallButton("↑", index > 0) {
-                    val changed = actions.toMutableList()
-                    val item = changed.removeAt(index)
-                    changed.add(index - 1, item)
-                    KeyboardPrefs.setToolbarActions(this, changed)
+                    val updated = actions.toMutableList()
+                    val item = updated.removeAt(index)
+                    updated.add(index - 1, item)
+                    KeyboardPrefs.setToolbarActions(this, updated)
                     renderRows()
                 }
                 smallButton("↓", index < actions.lastIndex) {
-                    val changed = actions.toMutableList()
-                    val item = changed.removeAt(index)
-                    changed.add(index + 1, item)
-                    KeyboardPrefs.setToolbarActions(this, changed)
+                    val updated = actions.toMutableList()
+                    val item = updated.removeAt(index)
+                    updated.add(index + 1, item)
+                    KeyboardPrefs.setToolbarActions(this, updated)
                     renderRows()
                 }
                 smallButton("−", true) {
@@ -367,19 +375,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         renderRows()
-        dialog.setButton(AlertDialog.BUTTON_NEUTRAL, "＋ إضافة أداة", null as android.content.DialogInterface.OnClickListener?)
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 val existing = KeyboardPrefs.getToolbarActions(this)
                 val available = KeyboardPrefs.allToolbarActions.filterNot { it in existing }
                 if (available.isNotEmpty()) {
-                    AlertDialog.Builder(this)
-                        .setTitle("إضافة أداة")
+                    AlertDialog.Builder(this).setTitle("إضافة أداة")
                         .setItems(available.map { toolbarActionName(it) }.toTypedArray()) { _, which ->
                             KeyboardPrefs.setToolbarActions(this, existing + available[which])
                             renderRows()
-                        }
-                        .show()
+                        }.show()
                 }
             }
         }
@@ -391,60 +396,25 @@ class MainActivity : AppCompatActivity() {
         "stickers" -> "الملصقات"
         "emoji" -> "الإيموجي"
         "clipboard" -> "الحافظة"
-        "text_edit" -> "تعديل النص (نسخ/قص/لصق/تحديد الكل)"
+        "text_edit" -> "تعديل النص"
         "voice" -> "الإملاء الصوتي"
         "settings" -> "الإعدادات"
         else -> action
     }
 
-    private fun showLanguageDialog(status: TextView) {
-        val languages = KeyboardLanguages.all
-        val labels = languages.map { it.name }.toTypedArray()
-        val selectedIndex = languages.indexOfFirst { it.id == KeyboardPrefs.getLanguageId(this) }
-            .coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle("اختر لغة الكتابة")
-            .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
-                KeyboardPrefs.setLanguageId(this, languages[which].id)
-                status.text = "لغة الكتابة الحالية: ${languages[which].name}"
-                dialog.dismiss()
-            }
-            .setNegativeButton("إغلاق", null)
-            .show()
+    private fun cardBackground(radius: Int, hero: Boolean) = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        if (hero) intArrayOf(Color.rgb(27, 42, 62), Color.rgb(14, 22, 35))
+        else intArrayOf(Color.rgb(25, 39, 58), Color.rgb(13, 21, 34))
+    ).apply {
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), line)
     }
 
-    private fun makeActionButton(label: String, onClick: () -> Unit): Button {
-        val density = resources.displayMetrics.density
-        val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.parseColor("#263A55"), Color.parseColor("#172438"))).apply {
-            cornerRadius = 18f * density
-            setStroke((1 * density).toInt(), Color.parseColor("#6587AC"))
-        }
-        return Button(this).apply {
-            text = label
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            isAllCaps = false
-            minHeight = (54 * density).toInt()
-            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (12 * density).toInt())
-            background = bg
-            elevation = 2f * density
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (10 * density).toInt() }
-            setOnClickListener { onClick() }
-        }
-    }
+    private fun fullWidth() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
 
-    private fun makeSwitch(label: String, initial: Boolean, onChange: (Boolean) -> Unit): Switch {
-        return Switch(this).apply {
-            text = label
-            isChecked = initial
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setPadding(0, 22, 0, 12)
-            setOnCheckedChangeListener { _, checked -> onChange(checked) }
-        }
-    }
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
