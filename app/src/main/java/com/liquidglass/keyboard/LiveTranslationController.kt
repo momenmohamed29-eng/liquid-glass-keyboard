@@ -59,6 +59,16 @@ class LiveTranslationController(
         handler.postDelayed(task, 220L)
     }
 
+    private data class PendingTranslation(
+        val text: String,
+        val requestId: Int,
+        val translator: Translator
+    )
+
+    private val readyKeys = mutableSetOf<String>()
+    private val loadingKeys = mutableSetOf<String>()
+    private val latestWhileLoading = mutableMapOf<String, PendingTranslation>()
+
     private fun translateResolved(text: String, source: String, target: String, id: Int) {
         if (source == target) {
             if (id == requestId) onError("لغة المصدر والهدف متطابقتان.")
@@ -73,22 +83,40 @@ class LiveTranslationController(
                     .build()
             )
         }
+        if (key in readyKeys) {
+            translateWithReadyModel(text, translator, id)
+            return
+        }
+
+        latestWhileLoading[key] = PendingTranslation(text, id, translator)
+        if (!loadingKeys.add(key)) return
+
         translator.downloadModelIfNeeded()
             .addOnSuccessListener {
-                if (closed || id != requestId) return@addOnSuccessListener
-                translator.translate(text)
-                    .addOnSuccessListener { translated ->
-                        if (!closed && id == requestId) onResult(translated)
-                    }
-                    .addOnFailureListener { error ->
-                        if (!closed && id == requestId) {
-                            onError(error.localizedMessage ?: "تعذرت الترجمة.")
-                        }
-                    }
+                readyKeys.add(key)
+                loadingKeys.remove(key)
+                val latest = latestWhileLoading.remove(key) ?: return@addOnSuccessListener
+                if (!closed && latest.requestId == requestId) {
+                    translateWithReadyModel(latest.text, latest.translator, latest.requestId)
+                }
+            }
+            .addOnFailureListener { error ->
+                loadingKeys.remove(key)
+                latestWhileLoading.remove(key)
+                if (!closed && id == requestId) {
+                    onError(error.localizedMessage ?: "تعذر تجهيز حزمة اللغة.")
+                }
+            }
+    }
+
+    private fun translateWithReadyModel(text: String, translator: Translator, id: Int) {
+        translator.translate(text)
+            .addOnSuccessListener { translated ->
+                if (!closed && id == requestId) onResult(translated)
             }
             .addOnFailureListener { error ->
                 if (!closed && id == requestId) {
-                    onError(error.localizedMessage ?: "تعذر تجهيز حزمة اللغة.")
+                    onError(error.localizedMessage ?: "تعذرت الترجمة.")
                 }
             }
     }
@@ -105,5 +133,8 @@ class LiveTranslationController(
         cancelPending()
         translators.values.forEach { runCatching { it.close() } }
         translators.clear()
+        readyKeys.clear()
+        loadingKeys.clear()
+        latestWhileLoading.clear()
     }
 }
