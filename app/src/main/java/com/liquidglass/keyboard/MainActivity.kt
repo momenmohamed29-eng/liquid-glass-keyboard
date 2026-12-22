@@ -317,8 +317,16 @@ class MainActivity : AppCompatActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_CLIPBOARD_IMAGE && resultCode == RESULT_OK) {
+            if (!KeyboardPrefs.isSmartClipboardEnabled(this)) {
+                android.widget.Toast.makeText(this, "الحافظة الذكية متوقفة؛ فعّلها أولاً.", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
             val uri: Uri = data?.data ?: return
             val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
+            if (!mimeType.startsWith("image/")) {
+                android.widget.Toast.makeText(this, "الملف المحدد ليس صورة.", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
             val extension = when (mimeType.substringAfter('/').lowercase()) {
                 "jpeg", "jpg" -> ".jpg"
                 "png" -> ".png"
@@ -330,8 +338,21 @@ class MainActivity : AppCompatActivity() {
             val imageFile = File(imageDirectory, "mozera_${System.currentTimeMillis()}$extension")
             try {
                 contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(imageFile).use { output -> input.copyTo(output) }
+                    FileOutputStream(imageFile).use { output ->
+                        val buffer = ByteArray(8192)
+                        var totalBytes = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            if (totalBytes > 20L * 1024L * 1024L) {
+                                throw IllegalStateException("حجم الصورة أكبر من 20 ميجابايت.")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
                 } ?: throw IllegalStateException("تعذر فتح الصورة المختارة")
+                if (imageFile.length() == 0L) throw IllegalStateException("ملف الصورة فارغ.")
             } catch (error: Exception) {
                 imageFile.delete()
                 android.widget.Toast.makeText(this, "تعذر حفظ الصورة: " + (error.localizedMessage ?: "خطأ"), android.widget.Toast.LENGTH_LONG).show()
@@ -340,8 +361,14 @@ class MainActivity : AppCompatActivity() {
             val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
             val images = (prefs.getStringSet("images", emptySet()) ?: emptySet()).toMutableSet()
             images.add(imageFile.name)
+            val pinned = prefs.getStringSet("pinned_images", emptySet()) ?: emptySet()
+            val excess = (images.size - 50).coerceAtLeast(0)
+            images.filterNot { it in pinned }.sorted().take(excess).forEach { oldName ->
+                File(imageDirectory, oldName).delete()
+                images.remove(oldName)
+            }
             prefs.edit().putStringSet("images", images).apply()
-            sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
+            notifyKeyboardSettingsChanged()
             android.widget.Toast.makeText(this, "تمت إضافة الصورة إلى الحافظة الذكية", android.widget.Toast.LENGTH_SHORT).show()
             if (intent.getBooleanExtra("pick_clipboard_image", false)) finish()
         }

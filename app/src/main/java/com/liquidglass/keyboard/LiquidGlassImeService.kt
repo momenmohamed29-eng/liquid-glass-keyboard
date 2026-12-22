@@ -839,6 +839,10 @@ class LiquidGlassImeService : InputMethodService() {
     private fun runToolbarAction(action: String) {
         when (action) {
             "translate" -> {
+                if (isSensitiveEditor()) {
+                    showToolbarMessage("الترجمة متوقفة داخل الحقول الحساسة لحماية النص.")
+                    return
+                }
                 if (!KeyboardPrefs.isTranslationEnabled(this)) {
                     showToolbarMessage("الترجمة متوقفة. فعّلها من إعدادات MOZERA.")
                     return
@@ -880,6 +884,11 @@ class LiquidGlassImeService : InputMethodService() {
     private var activeTranslator: Translator? = null
 
     private fun translateInKeyboard(source: String) {
+        if (isSensitiveEditor()) {
+            showToolbarMessage("لا يمكن ترجمة محتوى حقل حساس.")
+            return
+        }
+        val connectionAtRequest = currentInputConnection ?: return
         // Detect the actual source script, even when the selected keyboard language differs.
         val sourceIsArabic = source.any { Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC }
         val sourceLanguage = if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ARABIC else com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
@@ -904,24 +913,40 @@ class LiquidGlassImeService : InputMethodService() {
         activeTranslator = translator
         showToolbarMessage("جارٍ تنزيل نموذج الترجمة أو التحقق منه…")
         translator.downloadModelIfNeeded()
-            .addOnSuccessListener {
+            .addOnSuccessListener downloadSuccess@{
+                if (activeTranslator !== translator ||
+                    currentInputConnection !== connectionAtRequest ||
+                    !KeyboardPrefs.isTranslationEnabled(this)
+                ) {
+                    translator.close()
+                    return@downloadSuccess
+                }
                 translator.translate(source)
-                    .addOnSuccessListener { translated ->
-                        if (activeTranslator !== translator) return@addOnSuccessListener
+                    .addOnSuccessListener translateSuccess@{ translated ->
+                        if (activeTranslator !== translator ||
+                            currentInputConnection !== connectionAtRequest ||
+                            !KeyboardPrefs.isTranslationEnabled(this)
+                        ) return@translateSuccess
                         translationResult = translated
                         isQuickSettingsVisible = true
                         setInputView(onCreateInputView())
                     }
-                    .addOnFailureListener { error ->
+                    .addOnFailureListener translateFailure@{ error ->
+                        if (activeTranslator !== translator) return@translateFailure
                         showToolbarMessage("فشلت الترجمة: " + (error.localizedMessage ?: "خطأ غير معروف"))
                     }
             }
-            .addOnFailureListener { error ->
+            .addOnFailureListener downloadFailure@{ error ->
+                if (activeTranslator !== translator) return@downloadFailure
                 showToolbarMessage("فشل تنزيل نموذج الترجمة: " + (error.localizedMessage ?: "تحقق من الإنترنت ومساحة التخزين"))
             }
     }
 
     private fun saveSelectedSnippet() {
+        if (isSensitiveEditor()) {
+            showToolbarMessage("الحفظ متوقف داخل الحقول الحساسة لحماية النص.")
+            return
+        }
         val connection = currentInputConnection
         val selectedText = connection?.getSelectedText(0)?.toString().orEmpty().trim()
         val selected = if (selectedText.isNotBlank()) selectedText else {
@@ -1137,7 +1162,7 @@ class LiquidGlassImeService : InputMethodService() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                imageFiles.take(10).forEach { value ->
+                imageFiles.take(5).forEach { value ->
                     val imageFile = File(File(filesDir, "clipboard-images"), value)
                     if (!imageFile.exists()) return@forEach
                     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
@@ -1148,7 +1173,7 @@ class LiquidGlassImeService : InputMethodService() {
                     }
                     val preview = ImageView(this).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        setImageURI(uri)
+                        setImageBitmap(loadClipboardThumbnail(imageFile))
                         contentDescription = "صورة محفوظة في الحافظة الذكية"
                         background = glassKeyDrawable(false, false)
                         setPadding(dp(3), dp(3), dp(3), dp(3))
@@ -1189,7 +1214,32 @@ class LiquidGlassImeService : InputMethodService() {
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
             }
         }
-        return panel
+        return ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(panel, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(190)
+            )
+        }
+    }
+
+    private fun loadClipboardThumbnail(file: File): android.graphics.Bitmap? {
+        return runCatching {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > 240 || bounds.outHeight / sample > 240) {
+                sample *= 2
+            }
+            val options = android.graphics.BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath, options)
+        }.getOrNull()
     }
 
     private fun saveClipboardImage(source: Uri): Boolean {
@@ -1243,6 +1293,10 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun insertClipboardImage(fileName: String) {
+        if (isSensitiveEditor()) {
+            showToolbarMessage("إدراج الصور متوقف داخل الحقول الحساسة.")
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
             showToolbarMessage("إدراج الصور يحتاج Android 7.1 أو أحدث.")
             return
@@ -1623,6 +1677,10 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun launchVoiceInput() {
+        if (isSensitiveEditor()) {
+            showToolbarMessage("الإملاء الصوتي غير متاح داخل الحقول الحساسة.")
+            return
+        }
         if (!KeyboardPrefs.isVoiceEnabled(this)) {
             showToolbarMessage("الإملاء الصوتي متوقف من الإعدادات.")
             return
