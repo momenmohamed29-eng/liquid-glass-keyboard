@@ -1243,11 +1243,17 @@ class LiquidGlassImeService : InputMethodService() {
             AlertDialog.Builder(this)
                 .setTitle(if (source) "لغة النص الأصلي" else "لغة الترجمة")
                 .setSingleChoiceItems(labels, selected) { dialog, which ->
-                    clearLiveComposition()
-                    if (source) translationSourceLanguage = codes[which]
-                    else translationTargetLanguage = codes[which]
-                    dialog.dismiss()
-                    setInputView(onCreateInputView())
+                    if (which in codes.indices) {
+                        clearLiveComposition()
+                        if (source) translationSourceLanguage = codes[which]
+                        else translationTargetLanguage = codes[which]
+                        dialog.dismiss()
+                        handler.post {
+                            if (isInputViewShown) setInputView(onCreateInputView())
+                        }
+                    } else {
+                        dialog.dismiss()
+                    }
                 }
                 .setNegativeButton("إلغاء", null)
                 .show()
