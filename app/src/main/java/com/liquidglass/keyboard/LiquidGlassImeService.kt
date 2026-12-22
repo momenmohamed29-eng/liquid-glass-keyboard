@@ -1078,7 +1078,17 @@ class LiquidGlassImeService : InputMethodService() {
                 }
             }
         ).also { liveTranslationController = it }
-        controller.request(source, translationSourceLanguage, translationTargetLanguage)
+        val effectiveSource = if (translationSourceLanguage == "auto") {
+            val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()
+            when {
+                source.any { it in '\u0600'..'\u06FF' } -> "ar"
+                source.any { it in '\u0400'..'\u04FF' } -> "ru"
+                source.any { it in '\u0900'..'\u097F' } -> "hi"
+                else -> currentLanguage.localeTag.substringBefore('-')
+                    .takeIf { it in supported } ?: "en"
+            }
+        } else translationSourceLanguage
+        controller.request(source, effectiveSource, translationTargetLanguage)
     }
 
     private fun clearLiveComposition() {
