@@ -1032,15 +1032,34 @@ class LiquidGlassImeService : InputMethodService() {
             "ل" -> listOf("لا", "لأ", "لإ", "لآ")
             "ث" -> listOf("ذ")
             "ز" -> listOf("ژ")
-            "a" -> listOf("á", "à", "â", "ä", "ã", "å", "æ")
-            "e" -> listOf("é", "è", "ê", "ë")
-            "i" -> listOf("í", "ì", "î", "ï")
-            "o" -> listOf("ó", "ò", "ô", "ö", "õ", "ø")
-            "u" -> listOf("ú", "ù", "û", "ü")
-            "n" -> listOf("ñ")
-            "c" -> listOf("ç")
-            "s" -> listOf("ß", "š")
-            "y" -> listOf("ý", "ÿ")
+            // Every Latin letter has a long-press popup. Include common
+            // accented forms plus the conventional number/symbol alternates.
+            "a" -> listOf("á", "à", "â", "ä", "ã", "å", "æ", "ā", "@")
+            "b" -> listOf("ḃ", "ɓ", "2")
+            "c" -> listOf("ç", "ć", "č", "ĉ", "ċ", "3")
+            "d" -> listOf("ď", "đ", "ð", "ḋ", "$")
+            "e" -> listOf("é", "è", "ê", "ë", "ē", "ė", "ę", "3")
+            "f" -> listOf("ƒ", "ḟ", "%")
+            "g" -> listOf("ğ", "ġ", "ģ", "ǧ", "&")
+            "h" -> listOf("ħ", "ĥ", "ḧ", "-")
+            "i" -> listOf("í", "ì", "î", "ï", "ī", "į", "ı", "8")
+            "j" -> listOf("ĵ", "ǰ", "+")
+            "k" -> listOf("ķ", "ḱ", "k", "(")
+            "l" -> listOf("ł", "ľ", "ĺ", "ļ", ")")
+            "m" -> listOf("ḿ", "ṁ", "/")
+            "n" -> listOf("ñ", "ń", "ň", "ņ", "ŋ", "?")
+            "o" -> listOf("ó", "ò", "ô", "ö", "õ", "ø", "ō", "œ", "9")
+            "p" -> listOf("ṕ", "ṗ", "þ", "0")
+            "q" -> listOf("1", "q́", "ɋ")
+            "r" -> listOf("ŕ", "ř", "ŗ", "4")
+            "s" -> listOf("ß", "š", "ś", "ŝ", "ş", "#")
+            "t" -> listOf("ť", "ţ", "ț", "ŧ", "5")
+            "u" -> listOf("ú", "ù", "û", "ü", "ū", "ů", "ű", "ų", "7")
+            "v" -> listOf("ṽ", "ṿ", "6")
+            "w" -> listOf("ŵ", "ẅ", "ẃ", "ẁ", "2")
+            "x" -> listOf("ẋ", "ẍ", "×")
+            "y" -> listOf("ý", "ÿ", "ŷ", "ỳ", "6")
+            "z" -> listOf("ž", "ź", "ż", "ƶ", "*")
             "?" -> listOf("؟", "¿")
             "،" -> listOf("؛", ",", "؟")
             "," -> listOf("،", "؛")
@@ -1072,16 +1091,20 @@ class LiquidGlassImeService : InputMethodService() {
                 rightMargin = dp(2)
             })
         }
-        popup = PopupWindow(choices, dp((alternatives.size * 46).coerceAtMost(360)), dp(56), true).apply {
+        val popupWidth = dp((alternatives.size * 46 + 10).coerceAtMost(360))
+        val popupHeight = dp(56)
+        popup = PopupWindow(choices, popupWidth, popupHeight, true).apply {
             isOutsideTouchable = true
-            elevation = dp(10).toFloat()
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            elevation = dp(12).toFloat()
+            isClippingEnabled = true
         }
-        val location = IntArray(2)
-        anchor.getLocationOnScreen(location)
-        val popupX = (location[0] + anchor.width / 2 - popup.width / 2)
-            .coerceIn(dp(4), (resources.displayMetrics.widthPixels - popup.width - dp(4)).coerceAtLeast(dp(4)))
-        popup.showAtLocation(anchor, Gravity.TOP or Gravity.LEFT, popupX,
-            (location[1] - dp(58)).coerceAtLeast(dp(8)))
+        // Anchor the alternatives directly above the pressed key. Using
+        // showAsDropDown keeps the popup attached to that key while the IME
+        // window is resized or moved by the system.
+        val horizontalOffset = ((anchor.width - popupWidth) / 2)
+            .coerceIn(-popupWidth + dp(8), anchor.width - dp(8))
+        popup.showAsDropDown(anchor, horizontalOffset, -anchor.height - popupHeight, Gravity.TOP)
         return true
     }
 
