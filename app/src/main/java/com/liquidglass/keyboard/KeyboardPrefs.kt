@@ -182,13 +182,18 @@ object KeyboardPrefs {
         prefs(context).edit().putBoolean(KEY_TRANSLATION_ENABLED, enabled).apply()
     }
 
-    /** auto = translate to the opposite supported language; ar/en = fixed target. */
+    /** auto follows the opposite typing language; other values are fixed ML Kit targets. */
+    private val translationTargets = setOf(
+        "auto", "ar", "en", "fr", "de", "es", "it", "pt", "ru",
+        "ja", "zh", "hi", "tr", "nl", "pl", "uk", "id"
+    )
+
     fun getTranslationTarget(context: Context): String =
         prefs(context).getString(KEY_TRANSLATION_TARGET, "auto")
-            ?.takeIf { it in setOf("auto", "ar", "en") } ?: "auto"
+            ?.takeIf { it in translationTargets } ?: "auto"
 
     fun setTranslationTarget(context: Context, target: String) {
-        val safeTarget = if (target in setOf("auto", "ar", "en")) target else "auto"
+        val safeTarget = if (target in translationTargets) target else "auto"
         prefs(context).edit().putString(KEY_TRANSLATION_TARGET, safeTarget).apply()
     }
 
