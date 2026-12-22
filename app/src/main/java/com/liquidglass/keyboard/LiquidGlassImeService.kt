@@ -1563,13 +1563,16 @@ class LiquidGlassImeService : InputMethodService() {
                     true
                 }
                 tile.addView(item, LinearLayout.LayoutParams(0, dp(38), 1f))
+                tile.addView(makeClipboardActionButton("✎") {
+                    showEditSavedSnippetDialog(snippet)
+                }, LinearLayout.LayoutParams(dp(34), dp(38)).apply { leftMargin = dp(3) })
                 tile.addView(makeClipboardActionButton(if (snippet in pinnedSnippets) "★" else "☆") {
                     val updated = (snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet()).toMutableSet()
                     if (!updated.add(snippet)) updated.remove(snippet)
                     snippetPrefs.edit().putStringSet("pinned", updated).apply()
                     setInputView(onCreateInputView())
                 }, LinearLayout.LayoutParams(dp(34), dp(38)).apply { leftMargin = dp(3) })
-                row.addView(tile, LinearLayout.LayoutParams(dp(178), dp(40)).apply {
+                row.addView(tile, LinearLayout.LayoutParams(dp(214), dp(40)).apply {
                     leftMargin = dp(3)
                     rightMargin = dp(3)
                 })
@@ -1665,6 +1668,52 @@ class LiquidGlassImeService : InputMethodService() {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(190)
             )
         }
+    }
+
+    private fun showEditSavedSnippetDialog(original: String) {
+        val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+        val editor = EditText(this).apply {
+            setText(original)
+            setSelection(text?.length ?: 0)
+            minLines = 2
+            maxLines = 6
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(4))
+            addView(editor, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("تعديل النص المحفوظ")
+            .setView(container)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val updatedText = editor.text?.toString()?.trim().orEmpty()
+                if (updatedText.isBlank()) {
+                    editor.error = "النص لا يمكن أن يكون فارغًا"
+                    return@setOnClickListener
+                }
+                val items = (prefs.getStringSet("items", emptySet()) ?: emptySet()).toMutableSet()
+                val pinned = (prefs.getStringSet("pinned", emptySet()) ?: emptySet()).toMutableSet()
+                items.remove(original)
+                items.add(updatedText)
+                val wasPinned = pinned.remove(original)
+                if (wasPinned) pinned.add(updatedText)
+                prefs.edit().putStringSet("items", items).putStringSet("pinned", pinned).apply()
+                dialog.dismiss()
+                if (isInputViewShown) setInputView(onCreateInputView())
+                showToolbarMessage("تم تحديث النص المحفوظ.")
+            }
+        }
+        dialog.show()
     }
 
     private fun showClipboardSearchDialog() {
