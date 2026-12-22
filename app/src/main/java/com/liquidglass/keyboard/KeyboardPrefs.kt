@@ -201,7 +201,9 @@ object KeyboardPrefs {
     /** auto follows the opposite typing language; other values are fixed ML Kit targets. */
     private val translationTargets = setOf(
         "auto", "ar", "en", "fr", "de", "es", "it", "pt", "ru",
-        "ja", "zh", "hi", "tr", "nl", "pl", "uk", "id"
+        "ja", "zh", "hi", "tr", "nl", "pl", "uk", "id", "ko",
+        "th", "vi", "el", "ro", "cs", "da", "fi", "no", "sv",
+        "he", "bn", "ur"
     )
 
     fun getTranslationTarget(context: Context): String =
