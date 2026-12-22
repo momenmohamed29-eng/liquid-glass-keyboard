@@ -224,9 +224,6 @@ class MainActivity : AppCompatActivity() {
         smart.addView(vectorActionButton("اختيار وتنزيل حزم اللغات", R.drawable.ic_tool_bookmark) {
             showTranslationModelManager()
         })
-        smart.addView(vectorActionButton("إدارة نماذج الترجمة", R.drawable.ic_tool_settings) {
-            showTranslationModelManager()
-        })
         smart.addView(settingSwitch("تفعيل الإملاء الصوتي", KeyboardPrefs.isVoiceEnabled(this)) {
             KeyboardPrefs.setVoiceEnabled(this, it)
         })
