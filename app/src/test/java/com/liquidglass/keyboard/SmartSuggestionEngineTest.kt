@@ -56,7 +56,7 @@ class SmartSuggestionEngineTest {
     fun lastWordPrefixSupportsArabicAndEnglish() {
         assertEquals("keyboard", SmartSuggestionEngine.lastWordPrefix("type keyboard"))
         assertEquals("الكيبورد", SmartSuggestionEngine.lastWordPrefix("اكتب الكيبورد"))
-        assertEquals("", SmartSuggestionEngine.lastWordPrefix("hello 123"))
+        assertEquals("123", SmartSuggestionEngine.lastWordPrefix("hello 123"))
     }
 
     @Test
@@ -64,6 +64,36 @@ class SmartSuggestionEngineTest {
         assertTrue(SmartSuggestionEngine.offlineWords(true).contains("النهارده"))
         assertTrue(SmartSuggestionEngine.offlineWords(false).contains("keyboard"))
         assertTrue(SmartSuggestionEngine.offlineWords(false).isNotEmpty())
+    }
+
+    @Test
+    fun emailLikePersonalCompletionsCanBeSuggestedFromPartialPrefix() {
+        val suggestions = SmartSuggestionEngine.suggest(
+            "mome",
+            false,
+            listOf("momen.mido@example.com")
+        )
+        assertTrue(suggestions.any { it.text == "momen.mido@example.com" })
+        assertEquals(4, suggestions.first { it.text == "momen.mido@example.com" }.replaceLength)
+    }
+
+    @Test
+    fun tokenPrefixSupportsDotsAndApostrophes() {
+        assertEquals("mo'men.mido", SmartSuggestionEngine.lastWordPrefix("send to mo'men.mido"))
+        assertEquals("momen.mido@example.com", SmartSuggestionEngine.lastWordPrefix("email momen.mido@example.com"))
+    }
+
+    @Test
+    fun contextualEmojiSuggestionsAppearBesideWordSuggestions() {
+        val suggestions = SmartSuggestionEngine.suggest("love", false)
+        assertTrue(suggestions.any { it.text == "❤️" })
+        assertTrue(suggestions.any { it.replaceLength == 0 && it.text == "❤️" })
+    }
+
+    @Test
+    fun arabicEmojiSuggestionsAreAvailable() {
+        val suggestions = SmartSuggestionEngine.suggest("بحب", true)
+        assertTrue(suggestions.any { it.text == "❤️" })
     }
 
 
