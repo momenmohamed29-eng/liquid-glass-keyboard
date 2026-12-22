@@ -105,10 +105,11 @@ class LiquidGlassImeService : InputMethodService() {
     }
     override fun onFinishInputView(finishingInput: Boolean) {
         if (clipboardListenerRegistered) {
-            if (clipboardListenerRegistered) {
             runCatching { clipboardManager.removePrimaryClipChangedListener(clipboardChangeListener) }
             clipboardListenerRegistered = false
         }
+        super.onFinishInputView(finishingInput)
+    }
             clipboardListenerRegistered = false
         }
         super.onFinishInputView(finishingInput)
@@ -1793,7 +1794,10 @@ class LiquidGlassImeService : InputMethodService() {
         activeTranslator = null
         stopInlineVoice(cancel = true)
         suggestionViews.clear()
-        runCatching { clipboardManager.removePrimaryClipChangedListener(clipboardChangeListener) }
+        if (clipboardListenerRegistered) {
+            runCatching { clipboardManager.removePrimaryClipChangedListener(clipboardChangeListener) }
+            clipboardListenerRegistered = false
+        }
         try {
             unregisterReceiver(layoutChangeReceiver)
         } catch (_: Exception) {
