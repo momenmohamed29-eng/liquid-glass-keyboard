@@ -64,8 +64,8 @@ class LiquidGlassImeService : InputMethodService() {
     private var voiceInputConnection: InputConnection? = null
     private var toolbarView: LinearLayout? = null
     private var suggestionStrip: LinearLayout? = null
-    private var spacebarMarkView: TextView? = null
-    private val hideBrandMarkRunnable = Runnable { hideBrandMark() }
+    private val suggestionViews = mutableListOf<TextView>()
+    private var lastRenderedSuggestions: List<KeyboardSuggestion> = emptyList()
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
@@ -155,16 +155,25 @@ class LiquidGlassImeService : InputMethodService() {
 
         val suggestionScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            visibility = View.GONE
+            overScrollMode = View.OVER_SCROLL_NEVER
+            visibility = View.VISIBLE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(48)
+                dp(42)
             ).apply { topMargin = dp(3); bottomMargin = dp(2) }
         }
         val suggestions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(2), dp(2), dp(2))
+            setPadding(dp(2), dp(1), dp(2), dp(1))
+        }
+        repeat(3) {
+            val chip = makeActionButton("") { }
+            chip.visibility = View.INVISIBLE
+            suggestions.addView(chip, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)
+            ).apply { leftMargin = dp(3); rightMargin = dp(3) })
+            suggestionViews.add(chip)
         }
         suggestionScroll.addView(suggestions)
         suggestionStrip = suggestions
@@ -318,34 +327,18 @@ class LiquidGlassImeService : InputMethodService() {
         }
 
         val fallbackSpaceLabel = if (currentLanguage.isArabic) "مسافة" else "Space"
-        val spacebarContent = when (KeyboardPrefs.getSpacebarContent(this)) {
-            "brand" -> "M" // Temporary MOZERA monogram; final vector mark is a separate design task.
-            "hidden" -> fallbackSpaceLabel
-            else -> if (currentLanguage.isArabic) "AR" else "EN"
-        }
+        val spacebarContent = if (KeyboardPrefs.getSpacebarContent(this) == "hidden") "" else fallbackSpaceLabel
         val spaceBtn = makeKeyButton(spacebarContent) {
             currentInputConnection?.commitText(" ", 1)
         }.apply {
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (spacebarContent == "M") 19f else if (spacebarContent.isBlank()) 8f else 13f)
-            if (spacebarContent == "M") {
-                typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
-                letterSpacing = -0.06f
-                setTextColor(Color.WHITE)
-                setShadowLayer(dp(3).toFloat(), 0f, 0f, 0x99FF263F.toInt())
-            }
-            contentDescription = if (spacebarContent == "M") "MOZERA" else "Space"
-        }
-        spacebarMarkView = spaceBtn.takeIf { spacebarContent == "M" }
-        if (spacebarContent == "M") {
-            handler.removeCallbacks(hideBrandMarkRunnable)
-            handler.postDelayed(hideBrandMarkRunnable, 4500L)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+            contentDescription = "Space"
         }
         var spaceDownX = 0f
         spaceBtn.setOnTouchListener { view, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    revealBrandMark()
-                    spaceDownX = event.rawX
+                            spaceDownX = event.rawX
                     view.background = glassKeyDrawable(false, true)
                     true
                 }
@@ -426,59 +419,31 @@ class LiquidGlassImeService : InputMethodService() {
             variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
             variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
         val before = if (isSensitive) null else currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
-        val suggestions = if (before.isNullOrBlank()) emptyList() else
+        val suggestions = if (isSensitive || !KeyboardPrefs.isShowSuggestionsEnabled(this) || before.isNullOrBlank()) {
+            emptyList()
+        } else {
             SmartSuggestionEngine.suggest(before, currentLanguage.isArabic)
-        strip.removeAllViews()
-        suggestions.forEach { suggestion ->
-            val chip = makeActionButton(suggestion.text) {
-                val connection = currentInputConnection ?: return@makeActionButton
-                connection.deleteSurroundingText(suggestion.replaceLength, 0)
-                connection.commitText(suggestion.text, 1)
-            }
-            strip.addView(chip, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(40)
-            ).apply { leftMargin = dp(3); rightMargin = dp(3) })
         }
-        val scroll = strip.parent as? HorizontalScrollView
-        val hasSuggestions = suggestions.isNotEmpty()
         toolbar.visibility = View.VISIBLE
-        scroll?.visibility = if (hasSuggestions) View.VISIBLE else View.GONE
+        if (suggestions == lastRenderedSuggestions) return
+        lastRenderedSuggestions = suggestions
+        suggestionViews.forEachIndexed { index, chip ->
+            val suggestion = suggestions.getOrNull(index)
+            chip.text = suggestion?.text.orEmpty()
+            chip.visibility = if (suggestion == null) View.INVISIBLE else View.VISIBLE
+            chip.setOnClickListener {
+                val selected = suggestions.getOrNull(index) ?: return@setOnClickListener
+                val connection = currentInputConnection ?: return@setOnClickListener
+                connection.deleteSurroundingText(selected.replaceLength, 0)
+                connection.commitText(selected.text, 1)
+            }
+        }
     }
 
     private fun String.takeWhileFromEnd(predicate: (Char) -> Boolean): String {
         var index = length
         while (index > 0 && predicate(this[index - 1])) index--
         return substring(index)
-    }
-
-    private fun revealBrandMark() {
-        val mark = spacebarMarkView ?: return
-        if (KeyboardPrefs.getSpacebarContent(this) != "brand") return
-        handler.removeCallbacks(hideBrandMarkRunnable)
-        mark.text = "M"
-        mark.textSize = 19f
-        mark.alpha = 0f
-        mark.scaleX = 0.72f
-        mark.scaleY = 0.72f
-        mark.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180L).start()
-        mark.setShadowLayer(dp(5).toFloat(), 0f, 0f, 0xCCFF263F.toInt())
-        handler.postDelayed(hideBrandMarkRunnable, 4200L)
-    }
-
-    private fun hideBrandMark() {
-        val mark = spacebarMarkView ?: return
-        if (KeyboardPrefs.getSpacebarContent(this) != "brand") return
-        mark.animate().alpha(0f).scaleX(0.82f).scaleY(0.82f).setDuration(220L).withEndAction {
-            if (KeyboardPrefs.getSpacebarContent(this) == "brand") {
-                mark.text = if (currentLanguage.isArabic) "مسافة" else "Space"
-                mark.textSize = 11f
-                mark.alpha = 0.78f
-                mark.scaleX = 1f
-                mark.scaleY = 1f
-                mark.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
-            }
-        }.start()
     }
 
     private fun showQuickActions() {
@@ -665,7 +630,6 @@ class LiquidGlassImeService : InputMethodService() {
             setOnTouchListener { view, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
-                        revealBrandMark()
                         view.background = glassKeyDrawable(utility, true)
                         view.elevation = dp(1).toFloat()
                     }
@@ -863,6 +827,7 @@ class LiquidGlassImeService : InputMethodService() {
         handler.removeCallbacks(deleteRunnable)
         activeTranslator?.close()
         activeTranslator = null
+        suggestionViews.clear()
         try {
             unregisterReceiver(voiceResultReceiver)
         } catch (_: Exception) {
