@@ -96,7 +96,7 @@ class LiveTranslationController(
         }
         if (key in readyKeys) {
             onStatus("translating")
-            translateWithReadyModel(text, translator, id)
+            translateWithReadyModel(text, translator, id, key)
             return
         }
 
@@ -111,7 +111,7 @@ class LiveTranslationController(
                 val latest = latestWhileLoading.remove(key) ?: return@addOnSuccessListener
                 if (!closed && latest.requestId == requestId) {
                     onStatus("translating")
-                    translateWithReadyModel(latest.text, latest.translator, latest.requestId)
+                    translateWithReadyModel(latest.text, latest.translator, latest.requestId, key)
                 }
             }
             .addOnFailureListener { error ->
@@ -124,13 +124,14 @@ class LiveTranslationController(
             }
     }
 
-    private fun translateWithReadyModel(text: String, translator: Translator, id: Int) {
+    private fun translateWithReadyModel(text: String, translator: Translator, id: Int, key: String) {
         translator.translate(text)
             .addOnSuccessListener { translated ->
                 if (!closed && id == requestId) onResult(translated)
             }
             .addOnFailureListener { error ->
                 if (!closed && id == requestId) {
+                    failedModelKeys.add(key)
                     onError(error.localizedMessage ?: "تعذرت الترجمة.")
                 }
             }
