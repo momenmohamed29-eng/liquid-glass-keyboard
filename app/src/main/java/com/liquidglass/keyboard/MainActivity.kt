@@ -195,6 +195,7 @@ class MainActivity : AppCompatActivity() {
         tools.addView(settingSwitch("تعلّم الكلمات التي أكرر كتابتها", KeyboardPrefs.isPersonalLearningEnabled(this)) {
             KeyboardPrefs.setPersonalLearningEnabled(this, it)
         })
+        tools.addView(actionButton("إدارة القاموس الشخصي", "📖") { showPersonalDictionaryManager() })
         tools.addView(settingSwitch("تفعيل الحافظة الذكية واستقبال الصور", KeyboardPrefs.isSmartClipboardEnabled(this)) { enabled ->
             KeyboardPrefs.setSmartClipboardEnabled(this, enabled)
             if (enabled && getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
@@ -308,6 +309,62 @@ class MainActivity : AppCompatActivity() {
         if (intent.getBooleanExtra("pick_clipboard_image", false)) {
             scroll.post { launchClipboardImagePicker() }
         }
+    }
+
+    private fun showPersonalDictionaryManager() {
+        val entries = PersonalLexiconStore.entries(this)
+        val labels = entries.map { entry ->
+            val type = when (entry.kind) {
+                PersonalEntryKind.WORD -> "كلمة"
+                PersonalEntryKind.EMAIL -> "إيميل"
+                PersonalEntryKind.PHONE -> "رقم"
+            }
+            "${entry.value}  •  $type"
+        }.toTypedArray()
+        val builder = AlertDialog.Builder(this)
+            .setTitle("القاموس الشخصي")
+            .setNegativeButton("إغلاق", null)
+            .setNeutralButton("إضافة كلمة") { _, _ -> showAddPersonalWordDialog() }
+        if (labels.isEmpty()) {
+            builder.setMessage("القاموس فارغ حاليًا. أضف كلمة أو فعّل التعلّم الشخصي.")
+        } else {
+            builder.setItems(labels) { _, which ->
+                val selected = entries.getOrNull(which) ?: return@setItems
+                AlertDialog.Builder(this)
+                    .setTitle("حذف العنصر")
+                    .setMessage("هل تريد حذف ${selected.value} من القاموس الشخصي؟")
+                    .setNegativeButton("إلغاء", null)
+                    .setPositiveButton("حذف") { _, _ ->
+                        PersonalLexiconStore.remove(this, selected.value)
+                        notifyKeyboardSettingsChanged()
+                        android.widget.Toast.makeText(this, "تم حذف العنصر.", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    .show()
+            }
+        }
+        builder.show()
+    }
+
+    private fun showAddPersonalWordDialog() {
+        val input = EditText(this).apply {
+            hint = "اكتب الكلمة التي تريد إضافتها"
+            setSingleLine(true)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إضافة كلمة للقاموس")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إضافة") { _, _ ->
+                val word = input.text?.toString().orEmpty()
+                if (PersonalLexiconStore.addWord(this, word)) {
+                    notifyKeyboardSettingsChanged()
+                    android.widget.Toast.makeText(this, "تمت إضافة الكلمة للقاموس.", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    android.widget.Toast.makeText(this, "اكتب كلمة صحيحة من حرفين أو أكثر.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
     }
 
     private fun showTranslationSettings() {
