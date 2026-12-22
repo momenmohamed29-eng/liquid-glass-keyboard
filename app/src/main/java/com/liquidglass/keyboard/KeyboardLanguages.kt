@@ -14,10 +14,12 @@ data class KeyboardLanguage(
 )
 
 object KeyboardLanguages {
+    // MOZERA's single clean Arabic layout. Entries are stored in visual
+    // right-to-left order; the service mirrors them into a physical LTR row.
     private val arabicRows = listOf(
-        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"),
-        listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط", "ة"),
-        listOf("ذ", "ئ", "ء", "ؤ", "ر", "لا", "ى", "و", "ز", "ظ")
+        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
+        listOf("ش", "س", "ي", "ب", "ل", "ت", "ن", "ا", "م", "ك", "ط"),
+        listOf("د", "ء", "ئ", "ؤ", "لا", "ى", "و", "ز", "ظ", "ة", "ذ")
     )
     private val qwerty = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
@@ -113,32 +115,12 @@ object KeyboardLanguages {
     )
 
     /**
-     * Returns a brand-specific key map. The three profiles intentionally change
-     * Arabic key placement as well as key geometry; they are not cosmetic aliases.
+     * One dependable Arabic layout instead of cosmetic profile variants.
+     * The alif is aligned directly beneath ha and dal is kept at the
+     * bottom-right physical position by the service's RTL-aware rendering.
      */
-    fun rowsForStyle(language: KeyboardLanguage, style: String): List<List<String>> {
-        if (!language.isArabic) return language.rows
-        return when (style) {
-            "google" -> listOf(
-                listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
-                // Keep alif directly beneath ha, matching the requested Google-style reference.
-                listOf("ش", "س", "ي", "ب", "ل", "ت", "ن", "ا", "م", "ك", "ة"),
-                // Arabic rows render right-to-left, so dal is first to place it at bottom-right.
-                listOf("د", "ء", "ئ", "ؤ", "لا", "ى", "و", "ز", "ظ", "ط", "ذ")
-            )
-            "ios" -> listOf(
-                listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"),
-                listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ة"),
-                listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "و", "ز", "ظ", "ذ")
-            )
-            "samsung" -> listOf(
-                listOf("ذ", "ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
-                listOf("د", "ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك"),
-                listOf("ة", "ظ", "ط", "ز", "ر", "و", "ى", "لا", "ؤ", "ئ", "ء")
-            )
-            else -> language.rows
-        }
-    }
+    fun rowsForStyle(language: KeyboardLanguage, style: String): List<List<String>> =
+        language.rows
 
     fun find(id: String?): KeyboardLanguage =
         all.firstOrNull { it.id == id } ?: all.first()
