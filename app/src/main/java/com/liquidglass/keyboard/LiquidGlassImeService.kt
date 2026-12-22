@@ -123,6 +123,7 @@ class LiquidGlassImeService : InputMethodService() {
         super.onFinishInputView(finishingInput)
     }
 
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onCreate() {
         super.onCreate()
         val filter = IntentFilter().apply { addAction(ACTION_LAYOUT_CHANGED); addAction(ACTION_START_VOICE) }
