@@ -82,6 +82,8 @@ class LiquidGlassImeService : InputMethodService() {
     )
 
     override fun onCreateInputView(): View {
+        suggestionViews.clear()
+        lastRenderedSuggestions = emptyList()
         val alpha = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 140)
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
