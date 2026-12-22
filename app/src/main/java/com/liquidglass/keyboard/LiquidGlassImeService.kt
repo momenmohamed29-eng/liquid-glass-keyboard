@@ -761,6 +761,98 @@ class LiquidGlassImeService : InputMethodService() {
             }
     }
 
+    private fun saveSelectedSnippet() {
+        val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty().trim()
+        if (selected.isBlank()) {
+            showToolbarMessage("حدد نصًا أولاً ثم اضغط حفظ النص")
+            return
+        }
+        val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+        val items = (prefs.getStringSet("items", emptySet()) ?: emptySet()).toMutableSet()
+        items.add(selected)
+        prefs.edit().putStringSet("items", items).apply()
+        showToolbarMessage("تم حفظ النص في حافظة MOZERA")
+    }
+
+    private fun createClipboardPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(10))
+            background = glassPanelDrawable(dp(16), true)
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = "الحافظة والنصوص المحفوظة"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        header.addView(makeActionButton("×") {
+            isClipboardPanelVisible = false
+            setInputView(onCreateInputView())
+        }, LinearLayout.LayoutParams(dp(40), dp(38)))
+        panel.addView(header)
+        panel.addView(makeActionButton("＋ حفظ النص المحدد") { saveSelectedSnippet() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(5)
+            })
+
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val currentClip = if (clipboard.hasPrimaryClip()) {
+            clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        } else ""
+        panel.addView(TextView(this).apply {
+            text = if (currentClip.isBlank()) "الحافظة الحالية فارغة" else "آخر نص منسوخ"
+            setTextColor(0xFFDDDDDF.toInt())
+            textSize = 12f
+            setPadding(dp(4), dp(5), dp(4), dp(3))
+        })
+        if (currentClip.isNotBlank()) {
+            panel.addView(makeActionButton(currentClip.take(90)) {
+                currentInputConnection?.commitText(currentClip, 1)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
+        }
+
+        val saved = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+            .getStringSet("items", emptySet())?.toList().orEmpty()
+        panel.addView(TextView(this).apply {
+            text = "النصوص المحفوظة — اضغط للإدراج واضغط مطولاً للحذف"
+            setTextColor(0xFFDDDDDF.toInt())
+            textSize = 12f
+            setPadding(dp(4), dp(8), dp(4), dp(4))
+        })
+        if (saved.isEmpty()) {
+            panel.addView(TextView(this).apply {
+                text = "لا توجد نصوص محفوظة حتى الآن."
+                setTextColor(0xFFBFC1C6.toInt())
+                textSize = 12f
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+            })
+        } else {
+            saved.take(8).forEach { snippet ->
+                val item = makeActionButton(snippet.take(90)) {
+                    currentInputConnection?.commitText(snippet, 1)
+                }
+                item.setOnLongClickListener {
+                    val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+                    val remaining = (prefs.getStringSet("items", emptySet()) ?: emptySet())
+                        .toMutableSet().apply { remove(snippet) }
+                    prefs.edit().putStringSet("items", remaining).apply()
+                    setInputView(onCreateInputView())
+                    true
+                }
+                panel.addView(item, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)).apply {
+                    topMargin = dp(3)
+                })
+            }
+        }
+        return panel
+    }
+
     private fun showClipboardDialog() {
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         val text = if (clipboard.hasPrimaryClip()) {
