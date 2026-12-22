@@ -24,6 +24,7 @@ object KeyboardPrefs {
     private const val KEY_TRANSLATION_ENABLED = "translation_enabled"
     private const val KEY_TRANSLATION_TARGET = "translation_target"
     private const val KEY_VOICE_ENABLED = "voice_enabled"
+    private const val KEY_PREFERRED_REFRESH_RATE = "preferred_refresh_rate"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -170,6 +171,14 @@ object KeyboardPrefs {
     fun setTranslationTarget(context: Context, target: String) {
         val safeTarget = if (target in setOf("auto", "ar", "en")) target else "auto"
         prefs(context).edit().putString(KEY_TRANSLATION_TARGET, safeTarget).apply()
+    }
+
+    fun getPreferredRefreshRate(context: Context): Int =
+        prefs(context).getInt(KEY_PREFERRED_REFRESH_RATE, 0).takeIf { it in setOf(0, 60, 90, 120) } ?: 0
+
+    fun setPreferredRefreshRate(context: Context, rate: Int) {
+        val safeRate = if (rate in setOf(60, 90, 120)) rate else 0
+        prefs(context).edit().putInt(KEY_PREFERRED_REFRESH_RATE, safeRate).apply()
     }
 
     fun isVoiceEnabled(context: Context): Boolean =
