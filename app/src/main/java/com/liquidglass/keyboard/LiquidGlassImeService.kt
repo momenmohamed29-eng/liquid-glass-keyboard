@@ -153,6 +153,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var translationTargetLanguage: String = "en"
     private var translationInputField: EditText? = null
     private var translationOutputView: TextView? = null
+    private var translationStatusView: TextView? = null
     private var liveTranslationController: LiveTranslationController? = null
     private var translationInputConnection: InputConnection? = null
     private var translationSourceWasSelection = false
@@ -249,13 +250,15 @@ class LiquidGlassImeService : InputMethodService() {
         topBar.addView(microphoneButton, LinearLayout.LayoutParams(dp(42), dp(40)))
         topBar.layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         toolbarView = topBar
+
+        // Translation is a compact composer above the unchanged toolbar.
+        if (isTranslationPanelVisible) {
+            root.addView(createTranslationPanel())
+        }
         root.addView(topBar)
 
         if (isQuickSettingsVisible) {
             root.addView(createQuickSettingsPanel())
-        }
-        if (isTranslationPanelVisible) {
-            root.addView(createTranslationPanel())
         }
         if (isClipboardPanelVisible) {
             root.addView(createClipboardPanel())
@@ -883,29 +886,6 @@ class LiquidGlassImeService : InputMethodService() {
         panel.addView(actionScroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(62)
         ))
-        translationResult?.takeIf { it.isNotBlank() }?.let { translated ->
-            panel.addView(TextView(this).apply {
-                text = translated
-                setTextColor(Color.WHITE)
-                textSize = 16f
-                setPadding(dp(10), dp(10), dp(10), dp(6))
-                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-                background = glassKeyDrawable(false, false)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(6)
-            })
-            val resultActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            resultActions.addView(makeActionButton("إدراج الترجمة") {
-                currentInputConnection?.commitText(translated, 1)
-                translationResult = null
-                setInputView(onCreateInputView())
-            }, LinearLayout.LayoutParams(0, dp(40), 1f))
-            resultActions.addView(makeActionButton("إغلاق") {
-                translationResult = null
-                setInputView(onCreateInputView())
-            }, LinearLayout.LayoutParams(dp(76), dp(40)))
-            panel.addView(resultActions)
-        }
         return panel
     }
 
@@ -942,10 +922,20 @@ class LiquidGlassImeService : InputMethodService() {
         languageRow.addView(languageButton(translationLanguageLabel(translationTargetLanguage)) {
             showTranslationLanguagePicker(false)
         }, LinearLayout.LayoutParams(0, dp(32), 1f))
+        val status = TextView(this).apply {
+            text = "●"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFBFC5D0.toInt())
+            contentDescription = "حالة الترجمة: جاهزة"
+        }
+        translationStatusView = status
+        languageRow.addView(status, LinearLayout.LayoutParams(dp(20), dp(32)))
         languageRow.addView(languageButton("×") {
             finishLiveTranslation()
             isTranslationPanelVisible = false
             translationOutputView = null
+            translationStatusView = null
             setInputView(onCreateInputView())
         }, LinearLayout.LayoutParams(dp(32), dp(32)))
         panel.addView(languageRow)
@@ -974,45 +964,8 @@ class LiquidGlassImeService : InputMethodService() {
         }
         translationInputField = editor
         inputRow.addView(editor, LinearLayout.LayoutParams(0, dp(40), 1f))
-        inputRow.addView(makeActionButton("لصق") {
-            val clip = clipboardManager.primaryClip?.getItemAt(0)
-                ?.coerceToText(this@LiquidGlassImeService)?.toString().orEmpty()
-            if (clip.isNotBlank()) {
-                editor.setText(clip)
-                editor.setSelection(clip.length)
-            } else showToolbarMessage("الحافظة فارغة.")
-        }, LinearLayout.LayoutParams(dp(43), dp(36)).apply { leftMargin = dp(3) })
-        inputRow.addView(makeActionButton("مسح") {
-            editor.setText("")
-            clearLiveComposition()
-            translationResult = null
-        }, LinearLayout.LayoutParams(dp(43), dp(36)).apply { leftMargin = dp(2) })
         panel.addView(inputRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(40)
-        ).apply { topMargin = dp(3) })
-
-        val outputRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val output = TextView(this).apply {
-            text = translationResult ?: "الترجمة المباشرة"
-            setTextColor(if (translationResult.isNullOrBlank()) 0xFFB8BBC1.toInt() else Color.WHITE)
-            textSize = 12f
-            maxLines = 2
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            background = glassKeyDrawable(false, false)
-        }
-        translationOutputView = output
-        outputRow.addView(output, LinearLayout.LayoutParams(0, dp(36), 1f))
-        outputRow.addView(makeActionButton("تثبيت") {
-            finishLiveTranslation()
-            showToolbarMessage("تم تثبيت الترجمة في المحادثة.")
-        }, LinearLayout.LayoutParams(dp(58), dp(34)).apply { leftMargin = dp(3) })
-        panel.addView(outputRow, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(36)
         ).apply { topMargin = dp(3) })
 
         editor.addTextChangedListener(object : TextWatcher {
@@ -1020,10 +973,11 @@ class LiquidGlassImeService : InputMethodService() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 translationDraft = s?.toString().orEmpty()
                 translationResult = null
-                output.text = if (translationDraft.isBlank()) {
-                    "الترجمة المباشرة"
-                } else "جارٍ الترجمة…"
-                output.setTextColor(0xFFB8BBC1.toInt())
+                translationStatusView?.apply {
+                    text = if (translationDraft.isBlank()) "●" else "…"
+                    setTextColor(if (translationDraft.isBlank()) 0xFFBFC5D0.toInt() else 0xFFFFD166.toInt())
+                    contentDescription = if (translationDraft.isBlank()) "جاهزة" else "جارٍ الترجمة"
+                }
                 requestLiveTranslation(translationDraft)
             }
             override fun afterTextChanged(s: Editable?) = Unit
@@ -1049,19 +1003,22 @@ class LiquidGlassImeService : InputMethodService() {
                     translationInputConnection === connection
                 ) {
                     translationResult = translated
-                    translationOutputView?.apply {
-                        text = translated
-                        setTextColor(Color.WHITE)
+                    translationStatusView?.apply {
+                        text = "●"
+                        setTextColor(0xFF70D6A2.toInt())
+                        contentDescription = "الترجمة تعمل"
                     }
                     runCatching { connection.setComposingText(translated, 1) }
                 }
             },
             onError = { message ->
                 if (isTranslationPanelVisible) {
-                    translationOutputView?.apply {
-                        text = message
-                        setTextColor(0xFFFFB4B4.toInt())
+                    translationStatusView?.apply {
+                        text = "●"
+                        setTextColor(0xFFFF5B63.toInt())
+                        contentDescription = "تعذر تنفيذ الترجمة"
                     }
+                    showToolbarMessage("تعذرت الترجمة: افحص اتصال الإنترنت وتوفر حزمة اللغة ثم حاول مجددًا.")
                 }
             }
         ).also { liveTranslationController = it }
@@ -1115,6 +1072,7 @@ class LiquidGlassImeService : InputMethodService() {
         translationDraft = ""
         translationInputField = null
         translationOutputView = null
+        translationStatusView = null
         translationInputConnection = null
         translationSourceWasSelection = false
         translationReplaceLength = 0
