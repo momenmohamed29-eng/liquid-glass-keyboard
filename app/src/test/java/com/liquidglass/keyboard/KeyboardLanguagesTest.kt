@@ -26,13 +26,13 @@ class KeyboardLanguagesTest {
     }
 
     @Test
-    fun arabicThirdRowKeepsExistingCorrectPhysicalOrder() {
+    fun arabicThirdRowPlacesDhalAtRightAndDalAtLeft() {
         val arabic = KeyboardLanguages.find("ar-EG")
         val physicalLeftToRight = KeyboardLanguages.visualKeysForDisplay(
             arabic, 2, arabic.rows[2]
         )
 
-        assertEquals(listOf("ذ", "ء", "ؤ", "ر", "ى", "ة", "و", "ز", "ظ", "د"), physicalLeftToRight)
+        assertEquals(listOf("د", "ظ", "ز", "و", "ة", "ى", "ر", "ؤ", "ء", "ذ"), physicalLeftToRight)
     }
 
     @Test
