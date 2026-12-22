@@ -104,7 +104,7 @@ class LiquidGlassImeService : InputMethodService() {
         // Snapshot the existing primary clip on every keyboard open. The
         // capture method enforces the explicit Smart Clipboard opt-in and
         // refuses sensitive editor fields; the listener alone only sees future changes.
-        captureClipboardTextHistory()
+        captureClipboardTextHistory(showFeedback = false)
         if (pendingVoiceStart && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             pendingVoiceStart = false
             isVoicePanelVisible = false
@@ -1392,7 +1392,7 @@ class LiquidGlassImeService : InputMethodService() {
         showToolbarMessage("تم حفظ النص في الحافظة الذكية")
     }
 
-    private fun captureClipboardTextHistory() {
+    private fun captureClipboardTextHistory(showFeedback: Boolean = true) {
         if (!KeyboardPrefs.isSmartClipboardEnabled(this) || !isInputViewShown || isSensitiveEditor()) return
         val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return
         val firstItem = runCatching { clip.getItemAt(0) }.getOrNull()
@@ -1401,7 +1401,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val imageUri = firstItem?.uri
         if (hasImageMime && imageUri != null) {
-            if (saveClipboardImage(imageUri) && isClipboardPanelVisible) {
+            if (saveClipboardImage(imageUri, showFeedback) && isClipboardPanelVisible) {
                 needsInputViewRefresh = true
                 handler.post {
                     if (isClipboardPanelVisible && isInputViewShown) {
@@ -1958,7 +1958,7 @@ class LiquidGlassImeService : InputMethodService() {
         }.getOrNull()
     }
 
-    private fun saveClipboardImage(source: Uri): Boolean {
+    private fun saveClipboardImage(source: Uri, showFeedback: Boolean = true): Boolean {
         var destination: File? = null
         return try {
             val mimeType = contentResolver.getType(source) ?: "image/jpeg"
@@ -1973,6 +1973,13 @@ class LiquidGlassImeService : InputMethodService() {
                 else -> ".img"
             }
             val directory = File(filesDir, "clipboard-images").apply { mkdirs() }
+            val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+            val previousUri = prefs.getString("last_clipboard_image_uri", null)
+            val previousFile = prefs.getString("last_clipboard_image_file", null)
+            val previousFileExists = previousFile?.let { File(directory, it).isFile } == true
+            if (!ClipboardImageCapturePolicy.shouldCapture(source.toString(), previousUri, previousFileExists)) {
+                return false
+            }
             val file = File(directory, "mozera_${System.currentTimeMillis()}$extension")
             destination = file
             contentResolver.openInputStream(source)?.use { input ->
@@ -1991,19 +1998,24 @@ class LiquidGlassImeService : InputMethodService() {
                 }
             } ?: throw IllegalStateException("تعذر قراءة الصورة المنسوخة")
             if (file.length() == 0L) throw IllegalStateException("ملف الصورة فارغ")
-            val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
             val images = (prefs.getStringSet("images", emptySet()) ?: emptySet()).toMutableSet()
             images.add(file.name)
             val pinned = prefs.getStringSet("pinned_images", emptySet()) ?: emptySet()
             val excess = (images.size - 50).coerceAtLeast(0)
             val removable = images.filterNot { it in pinned }.sorted().take(excess)
             removable.forEach { File(directory, it).delete(); images.remove(it) }
-            prefs.edit().putStringSet("images", images).apply()
-            showToolbarMessage("تم استيراد الصورة إلى الحافظة الذكية")
+            prefs.edit()
+                .putStringSet("images", images)
+                .putString("last_clipboard_image_uri", source.toString())
+                .putString("last_clipboard_image_file", file.name)
+                .apply()
+            if (showFeedback) showToolbarMessage("تم استيراد الصورة إلى الحافظة الذكية")
             true
         } catch (error: Exception) {
             destination?.delete()
-            showToolbarMessage("تعذر استيراد الصورة: " + (error.localizedMessage ?: "تحقق من صلاحية الوصول"))
+            if (showFeedback) {
+                showToolbarMessage("تعذر استيراد الصورة: " + (error.localizedMessage ?: "تحقق من صلاحية الوصول"))
+            }
             false
         }
     }
