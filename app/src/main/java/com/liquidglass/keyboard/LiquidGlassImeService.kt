@@ -440,10 +440,10 @@ class LiquidGlassImeService : InputMethodService() {
             if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") showLanguagePicker()
             else switchPrimaryLanguage()
         }.apply { contentDescription = "تبديل اللغة"; textSize = 18f }
-        val commaButton = makeActionButton("،") {
+        val commaButton = makeKeyButton("،") {
             currentInputConnection?.commitText(if (currentLanguage.isArabic) "،" else ",", 1)
         }.apply { contentDescription = "فاصلة"; textSize = 18f }
-        val periodButton = makeActionButton(".") {
+        val periodButton = makeKeyButton(".") {
             currentInputConnection?.commitText(".", 1)
         }.apply { contentDescription = "نقطة"; textSize = 18f }
         bottomRow.addView(symbolsButton, LinearLayout.LayoutParams(dp(54), ViewGroup.LayoutParams.MATCH_PARENT))
@@ -1012,6 +1012,7 @@ class LiquidGlassImeService : InputMethodService() {
             "s" -> listOf("ß", "š")
             "y" -> listOf("ý", "ÿ")
             "?" -> listOf("؟", "¿")
+            "،" -> listOf("؛", ",", "؟")
             "," -> listOf("،", "؛")
             "." -> listOf("…", "٫", "٬", "َ", "ُ", "ِ", "ّ", "ْ", "ً", "ٌ", "ٍ")
             "+" -> listOf("±", "÷", "×", "−")
@@ -1061,11 +1062,11 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val radius = dp(radiusDp).toFloat()
         val baseColors = when {
-            pressed -> intArrayOf(0xCCFFFFFF.toInt(), 0x888D929B.toInt(), 0x66565B63)
+            pressed -> intArrayOf(0xAAFFFFFF.toInt(), 0x778D929B.toInt(), 0x55565B63)
             utility && style == "samsung" -> intArrayOf(0xAAC4C7CC.toInt(), 0x88858A92.toInt(), 0x66545A62)
             utility && style == "ios" -> intArrayOf(0x887A91A8.toInt(), 0x665E7188, 0x55495D76)
-            utility -> intArrayOf(0x99C5C8CE.toInt(), 0x667D828A, 0x5550545C)
-            else -> intArrayOf(0x77FFFFFF, 0x33E5E7EA, 0x225D626A)
+            utility -> intArrayOf(0x889FA4AB.toInt(), 0x667B8088, 0x44545A62)
+            else -> intArrayOf(0x55FFFFFF, 0x22E5E7EA, 0x115D626A)
         }
         val base = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, baseColors).apply {
             cornerRadius = radius
