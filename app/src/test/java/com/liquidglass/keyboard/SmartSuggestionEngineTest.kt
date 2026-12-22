@@ -59,4 +59,11 @@ class SmartSuggestionEngineTest {
         assertEquals("", SmartSuggestionEngine.lastWordPrefix("hello 123"))
     }
 
+    @Test
+    fun offlineStarterVocabularyIsAvailableForBothLanguages() {
+        assertTrue(SmartSuggestionEngine.offlineWords(true).contains("النهارده"))
+        assertTrue(SmartSuggestionEngine.offlineWords(false).contains("keyboard"))
+        assertTrue(SmartSuggestionEngine.offlineWords(false).isNotEmpty())
+    }
+
 }

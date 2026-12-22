@@ -121,6 +121,10 @@ object SmartSuggestionEngine {
         of course because definitely exactly interesting probably actually amazing wonderful appreciate
     """.trimIndent().split(Regex("\\s+")).distinct()
 
+    /** Starter offline vocabulary used when optional dictionary assets are unavailable. */
+    internal fun offlineWords(isArabic: Boolean): List<String> =
+        if (isArabic) arabicWords else englishWords
+
     private val arabicNextWords = mapOf(
         "صباح" to listOf("الخير", "النور", "الفل"),
         "مساء" to listOf("الخير", "النور", "الفل"),

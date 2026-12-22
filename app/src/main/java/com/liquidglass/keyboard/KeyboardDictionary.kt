@@ -54,11 +54,17 @@ object KeyboardDictionary {
     }
 
     private fun load(context: Context, assetPath: String): Index {
-        val words = runCatching {
+        val bundledWords = runCatching {
             context.assets.open(assetPath).bufferedReader(Charsets.UTF_8).useLines { lines ->
                 lines.filter { it.isNotBlank() }.toList()
             }
         }.getOrDefault(emptyList())
+
+        // No dictionary text assets are currently packaged in the repository.
+        // Use the offline starter vocabulary rather than silently indexing nothing.
+        val words = bundledWords.ifEmpty {
+            SmartSuggestionEngine.offlineWords(assetPath.contains("ar_words"))
+        }
 
         val first = mutableMapOf<Char, MutableList<String>>()
         val firstTwo = mutableMapOf<String, MutableList<String>>()
