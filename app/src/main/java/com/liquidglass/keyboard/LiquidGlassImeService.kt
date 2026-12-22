@@ -30,6 +30,8 @@ import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.HorizontalScrollView
+import android.widget.GridLayout
+import android.widget.ScrollView
 import android.text.InputType
 
 class LiquidGlassImeService : InputMethodService() {
@@ -63,6 +65,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var isCapsLock = false
     private var isSymbolsLayout = false
     private var isEmojiPanelVisible = false
+    private var selectedEmojiCategory = "الوجوه"
     private var isStickerPanelVisible = false
     private val currentLanguage: KeyboardLanguage
         get() = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
@@ -175,25 +178,26 @@ class LiquidGlassImeService : InputMethodService() {
         suggestionStrip = suggestions
         root.addView(suggestionScroll)
 
-        if (isEmojiPanelVisible || isStickerPanelVisible) {
-            val emojiPanel = LinearLayout(this).apply {
+        if (isEmojiPanelVisible) {
+            root.addView(createEmojiPanel())
+        } else if (isStickerPanelVisible) {
+            val stickerPanel = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(0, dp(7), 0, dp(7))
             }
-            (if (isStickerPanelVisible) listOf("🌟", "💎", "🎉", "❤️", "🔥", "👏", "😍", "😂") else listOf("😀", "😂", "🥰", "😍", "😊", "👍", "❤️", "🔥")).forEach { emoji ->
-                val emojiKey = makeActionButton(emoji) {
-                    currentInputConnection?.commitText(emoji, 1)
-                    isEmojiPanelVisible = false
+            listOf("🌟", "💎", "🎉", "❤️", "🔥", "👏", "😍", "😂").forEach { sticker ->
+                val item = makeActionButton(sticker) {
+                    currentInputConnection?.commitText(sticker, 1)
                     isStickerPanelVisible = false
                     setInputView(onCreateInputView())
                 }
-                emojiPanel.addView(emojiKey, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                stickerPanel.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
                     leftMargin = dp(2)
                     rightMargin = dp(2)
                 })
             }
-            root.addView(emojiPanel)
+            root.addView(stickerPanel)
         }
 
         val keysContainer = LinearLayout(this).apply {
@@ -315,7 +319,7 @@ class LiquidGlassImeService : InputMethodService() {
             keysContainer.addView(rowLayout)
         }
 
-        root.addView(keysContainer)
+        if (!isEmojiPanelVisible) root.addView(keysContainer)
 
         val bottomRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -390,7 +394,7 @@ class LiquidGlassImeService : InputMethodService() {
         bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.5f))
         bottomRow.addView(spacer(dp(4)))
         bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f))
-        root.addView(bottomRow)
+        if (!isEmojiPanelVisible) root.addView(bottomRow)
         updateSmartSuggestions()
 
         return root
@@ -438,6 +442,130 @@ class LiquidGlassImeService : InputMethodService() {
                 connection.commitText(selected.text, 1)
             }
         }
+    }
+
+    private fun createEmojiPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(5), dp(2), dp(4))
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        heading.addView(makeActionButton("‹") {
+            isEmojiPanelVisible = false
+            setInputView(onCreateInputView())
+        }, LinearLayout.LayoutParams(dp(44), dp(40)))
+        heading.addView(TextView(this).apply {
+            text = "الإيموجي"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        heading.addView(makeActionButton("★") {
+            selectedEmojiCategory = "المفضلة"
+            setInputView(onCreateInputView())
+        }, LinearLayout.LayoutParams(dp(44), dp(40)))
+        panel.addView(heading)
+
+        val prefs = getSharedPreferences("mozera_emoji", MODE_PRIVATE)
+        val recents = prefs.getString("recent", "").orEmpty().split("|").filter { it.isNotBlank() }
+        val favorites = prefs.getStringSet("favorites", emptySet()).orEmpty().toList().sorted()
+        val categories = LinkedHashMap<String, List<String>>().apply {
+            put("الأخيرة", recents)
+            put("المفضلة", favorites)
+            putAll(EmojiCatalog.categories)
+        }
+        if (selectedEmojiCategory !in categories) selectedEmojiCategory = "الوجوه"
+
+        val categoryScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
+        }
+        val categoryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val categoryIcons = mapOf(
+            "الأخيرة" to "🕘", "المفضلة" to "⭐", "الوجوه" to "😀",
+            "الحب" to "❤️", "الإشارات" to "👋", "الحيوانات" to "🐻",
+            "الطعام" to "🍔", "الأنشطة" to "⚽", "السفر" to "🚗",
+            "الأشياء" to "💡", "الرموز" to "🔣"
+        )
+        categories.keys.forEach { category ->
+            val tab = makeActionButton(categoryIcons[category] ?: "•") {
+                selectedEmojiCategory = category
+                setInputView(onCreateInputView())
+            }.apply {
+                textSize = 20f
+                background = glassKeyDrawable(selectedEmojiCategory == category, false)
+                contentDescription = category
+            }
+            categoryRow.addView(tab, LinearLayout.LayoutParams(dp(46), dp(40)).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(2)
+            })
+        }
+        categoryScroll.addView(categoryRow)
+        panel.addView(categoryScroll)
+
+        val gridScroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(224))
+        }
+        val grid = GridLayout(this).apply {
+            columnCount = 8
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
+            setPadding(dp(2), dp(3), dp(2), dp(3))
+        }
+        categories[selectedEmojiCategory].orEmpty().forEach { emoji ->
+            val item = TextView(this).apply {
+                text = emoji
+                textSize = 27f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    currentInputConnection?.commitText(emoji, 1)
+                    val updated = (listOf(emoji) + recents.filterNot { it == emoji }).take(40)
+                    prefs.edit().putString("recent", updated.joinToString("|")).apply()
+                }
+                setOnLongClickListener {
+                    val updated = prefs.getStringSet("favorites", emptySet()).orEmpty().toMutableSet()
+                    if (!updated.add(emoji)) updated.remove(emoji)
+                    prefs.edit().putStringSet("favorites", updated).apply()
+                    selectedEmojiCategory = "المفضلة"
+                    setInputView(onCreateInputView())
+                    true
+                }
+                background = glassKeyDrawable(false, false)
+            }
+            val cell = GridLayout.LayoutParams(
+                GridLayout.spec(GridLayout.UNDEFINED, 1f),
+                GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            ).apply {
+                width = 0
+                height = dp(48)
+                setMargins(dp(1), dp(1), dp(1), dp(1))
+            }
+            grid.addView(item, cell)
+        }
+        gridScroll.addView(grid)
+        panel.addView(gridScroll)
+        panel.addView(TextView(this).apply {
+            text = "اضغط لإدراج الإيموجي • اضغط مطولًا لإضافته أو إزالته من المفضلة"
+            textSize = 10f
+            setTextColor(0xFFB8C6D8.toInt())
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(2))
+        })
+        return panel
     }
 
     private fun String.takeWhileFromEnd(predicate: (Char) -> Boolean): String {
