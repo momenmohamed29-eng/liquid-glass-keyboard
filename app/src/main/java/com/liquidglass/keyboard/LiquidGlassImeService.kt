@@ -932,6 +932,7 @@ class LiquidGlassImeService : InputMethodService() {
             translationTargetLanguage = if (oldSource == "auto") {
                 if (oldTarget == "en") "ar" else "en"
             } else oldSource
+            KeyboardPrefs.setTranslationTarget(this, translationTargetLanguage)
             setInputView(onCreateInputView())
         }, LinearLayout.LayoutParams(dp(36), dp(32)))
         languageRow.addView(languageButton(translationLanguageLabel(translationTargetLanguage)) {
@@ -1282,7 +1283,10 @@ class LiquidGlassImeService : InputMethodService() {
                     if (which in codes.indices) {
                         clearLiveComposition()
                         if (source) translationSourceLanguage = codes[which]
-                        else translationTargetLanguage = codes[which]
+                        else {
+                            translationTargetLanguage = codes[which]
+                            KeyboardPrefs.setTranslationTarget(this, translationTargetLanguage)
+                        }
                         dialog.dismiss()
                         handler.post {
                             if (isInputViewShown) setInputView(onCreateInputView())
