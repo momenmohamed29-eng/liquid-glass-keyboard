@@ -1386,7 +1386,7 @@ class LiquidGlassImeService : InputMethodService() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(8), dp(10), dp(10))
-            background = glassPanelDrawable(dp(16), true)
+            background = clipboardPanelDrawable()
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1398,12 +1398,12 @@ class LiquidGlassImeService : InputMethodService() {
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, dp(38), 1f))
-        header.addView(makeActionButton("×") {
+        header.addView(makeClipboardActionButton("×") {
             isClipboardPanelVisible = false
             setInputView(onCreateInputView())
         }, LinearLayout.LayoutParams(dp(40), dp(38)))
         panel.addView(header)
-        panel.addView(makeActionButton("＋ حفظ النص المحدد") { saveSelectedSnippet() },
+        panel.addView(makeClipboardActionButton("＋ حفظ النص المحدد") { saveSelectedSnippet() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
                 topMargin = dp(4)
                 bottomMargin = dp(5)
@@ -1420,7 +1420,7 @@ class LiquidGlassImeService : InputMethodService() {
             setPadding(dp(4), dp(5), dp(4), dp(3))
         })
         if (currentClip.isNotBlank()) {
-            panel.addView(makeActionButton(currentClip.take(90)) {
+            panel.addView(makeClipboardActionButton(currentClip.take(90)) {
                 currentInputConnection?.commitText(currentClip, 1)
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
         }
@@ -1437,7 +1437,7 @@ class LiquidGlassImeService : InputMethodService() {
                     setPadding(dp(4), dp(8), dp(4), dp(4))
                 })
                 history.forEach { entry ->
-                    val historyItem = makeActionButton(entry.take(90)) {
+                    val historyItem = makeClipboardActionButton(entry.take(90)) {
                         currentInputConnection?.commitText(entry, 1)
                     }
                     historyItem.setOnLongClickListener {
@@ -1478,7 +1478,7 @@ class LiquidGlassImeService : InputMethodService() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                val item = makeActionButton(snippet.take(90)) {
+                val item = makeClipboardActionButton(snippet.take(90)) {
                     currentInputConnection?.commitText(snippet, 1)
                 }
                 item.setOnLongClickListener {
@@ -1492,7 +1492,7 @@ class LiquidGlassImeService : InputMethodService() {
                     true
                 }
                 row.addView(item, LinearLayout.LayoutParams(0, dp(40), 1f))
-                row.addView(makeActionButton(if (snippet in pinnedSnippets) "★" else "☆") {
+                row.addView(makeClipboardActionButton(if (snippet in pinnedSnippets) "★" else "☆") {
                     val updated = (snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet()).toMutableSet()
                     if (!updated.add(snippet)) updated.remove(snippet)
                     snippetPrefs.edit().putStringSet("pinned", updated).apply()
@@ -1514,14 +1514,14 @@ class LiquidGlassImeService : InputMethodService() {
             val pinnedImages = imagePrefs.getStringSet("pinned_images", emptySet()) ?: emptySet()
             val imageFiles = (imagePrefs.getStringSet("images", emptySet()) ?: emptySet())
                 .sortedWith(compareByDescending<String> { it in pinnedImages }.thenBy { it })
-            panel.addView(makeActionButton("＋ استيراد صورة من الحافظة الحالية") {
+            panel.addView(makeClipboardActionButton("＋ استيراد صورة من الحافظة الحالية") {
                 val clipUri = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
                     .primaryClip?.getItemAt(0)?.uri
                 if (clipUri == null) showToolbarMessage("انسخ صورة أولاً، أو اختر صورة من الجهاز.")
                 else if (saveClipboardImage(clipUri)) setInputView(onCreateInputView())
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
             if (imageFiles.isEmpty()) {
-                panel.addView(makeActionButton("＋ إضافة صورة من الجهاز") {
+                panel.addView(makeClipboardActionButton("＋ إضافة صورة من الجهاز") {
                     startActivity(Intent(this, MainActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         putExtra("pick_clipboard_image", true)
@@ -1561,7 +1561,7 @@ class LiquidGlassImeService : InputMethodService() {
                         }
                     }
                     tile.addView(preview, LinearLayout.LayoutParams(dp(68), dp(68)))
-                    tile.addView(makeActionButton(if (value in pinnedImages) "★ مثبتة" else "☆ تثبيت") {
+                    tile.addView(makeClipboardActionButton(if (value in pinnedImages) "★ مثبتة" else "☆ تثبيت") {
                         val updated = (imagePrefs.getStringSet("pinned_images", emptySet()) ?: emptySet()).toMutableSet()
                         if (!updated.add(value)) updated.remove(value)
                         imagePrefs.edit().putStringSet("pinned_images", updated).apply()
@@ -1576,7 +1576,7 @@ class LiquidGlassImeService : InputMethodService() {
                     addView(imageRow)
                 }
                 panel.addView(imageScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(108)))
-                panel.addView(makeActionButton("＋ إضافة صورة أخرى") {
+                panel.addView(makeClipboardActionButton("＋ إضافة صورة أخرى") {
                     startActivity(Intent(this, MainActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         putExtra("pick_clipboard_image", true)
@@ -2034,6 +2034,36 @@ class LiquidGlassImeService : InputMethodService() {
 
     private fun glassKeyboardSurface(): LayerDrawable =
         GlassMaterial.keyboardSurfaceDrawable(this)
+
+    private fun clipboardPanelDrawable(): LayerDrawable {
+        val radius = dp(16).toFloat()
+        val base = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                Color.argb(0xE8, 67, 31, 54),
+                Color.argb(0xE8, 39, 25, 47)
+            )
+        ).apply {
+            cornerRadius = radius
+            setStroke(dp(1), Color.argb(0x78, 255, 255, 255))
+        }
+        val sheen = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.argb(0x24, 255, 255, 255), Color.TRANSPARENT)
+        ).apply { cornerRadius = radius }
+        return LayerDrawable(arrayOf(base, sheen))
+    }
+
+    private fun makeClipboardActionButton(text: String, onClick: () -> Unit): TextView =
+        makeActionButton(text, onClick).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(0x48, 128, 57, 91), Color.argb(0x30, 67, 35, 64))
+            ).apply {
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.argb(0x58, 255, 255, 255))
+            }
+        }
 
     private fun glassPanelDrawable(radiusDp: Int, accent: Boolean): LayerDrawable =
         GlassMaterial.surfaceDrawable(this, radiusDp, accent)
