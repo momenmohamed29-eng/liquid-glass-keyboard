@@ -288,16 +288,22 @@ class LiquidGlassImeService : InputMethodService() {
         }
 
         val spacebarContent = when (KeyboardPrefs.getSpacebarContent(this)) {
-            "brand" -> "◇" // Temporary neutral mark; replace with the approved original brand symbol.
+            "brand" -> "M" // Temporary MOZERA monogram; the final custom glass mark will replace it.
             "hidden" -> ""
             else -> if (currentLanguage.isArabic) "AR" else "EN"
         }
         val spaceBtn = makeKeyButton(spacebarContent) {
             currentInputConnection?.commitText(" ", 1)
         }.apply {
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (spacebarContent.isBlank()) 8f else 13f)
+            setTextSize(if (spacebarContent == "M") 19f else if (spacebarContent.isBlank()) 8f else 13f)
+            if (spacebarContent == "M") {
+                typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+                letterSpacing = -0.06f
+                setTextColor(Color.WHITE)
+                setShadowLayer(dp(3).toFloat(), 0f, 0f, 0x99FF263F.toInt())
+            }
             alpha = if (spacebarContent.isBlank()) 0.92f else 1f
-            contentDescription = "Space"
+            contentDescription = if (spacebarContent == "M") "MOZERA" else "Space"
         }
         var spaceDownX = 0f
         spaceBtn.setOnTouchListener { view, event ->
