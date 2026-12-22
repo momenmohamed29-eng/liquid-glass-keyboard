@@ -989,7 +989,7 @@ class LiquidGlassImeService : InputMethodService() {
         if (KeyboardPrefs.isSmartClipboardEnabled(this)) {
             val history = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
                 .getString("text_history", "").orEmpty()
-                .split('\\u001F').filter { it.isNotBlank() }.take(8)
+                .split('|').filter { it.isNotBlank() }.take(8)
             if (history.isNotEmpty()) {
                 panel.addView(TextView(this).apply {
                     text = "سجل النسخ الأخير — اضغط للإدراج أو مطولاً للحفظ"
