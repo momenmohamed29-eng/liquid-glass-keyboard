@@ -608,7 +608,10 @@ class LiquidGlassImeService : InputMethodService() {
         val requestId = suggestionRequestId
         val editor = currentInputEditorInfo
         val isSensitive = isSensitiveEditor()
-        val before = if (isSensitive) null else currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
+        val translationEditor = translationInputField?.takeIf { isTranslationPanelVisible }
+        val before = if (isSensitive) null else if (translationEditor != null) {
+            translationEditor.text?.toString()
+        } else currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
         if (isSensitive || !KeyboardPrefs.isShowSuggestionsEnabled(this) || before.isNullOrBlank()) {
             renderSuggestions(emptyList())
             return
@@ -627,7 +630,9 @@ class LiquidGlassImeService : InputMethodService() {
         if (prefix.isNotEmpty() && before.lastOrNull()?.isWhitespace() != true) {
             KeyboardDictionary.completionsAsync(this, prefix, isArabic) { candidates ->
                 if (requestId != suggestionRequestId) return@completionsAsync
-                val latest = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
+                val latest = if (isTranslationPanelVisible) {
+                    translationInputField?.text?.toString()
+                } else currentInputConnection?.getTextBeforeCursor(100, 0)?.toString()
                 if (latest != before) return@completionsAsync
                 val merged = (personalCandidates + candidates).distinct()
                 renderSuggestions(SmartSuggestionEngine.suggest(before, isArabic, merged))
@@ -646,9 +651,17 @@ class LiquidGlassImeService : InputMethodService() {
             chip.visibility = if (suggestion == null) View.GONE else View.VISIBLE
             chip.setOnClickListener {
                 val selected = suggestions.getOrNull(index) ?: return@setOnClickListener
-                val connection = currentInputConnection ?: return@setOnClickListener
-                connection.deleteSurroundingText(selected.replaceLength, 0)
-                connection.commitText(selected.text, 1)
+                val translationEditor = translationInputField?.takeIf { isTranslationPanelVisible }
+                if (translationEditor != null) {
+                    val end = translationEditor.selectionEnd.coerceAtLeast(0)
+                    val start = (end - selected.replaceLength).coerceAtLeast(0)
+                    translationEditor.text?.replace(start, end, selected.text)
+                    translationEditor.setSelection(start + selected.text.length)
+                } else {
+                    val connection = currentInputConnection ?: return@setOnClickListener
+                    connection.deleteSurroundingText(selected.replaceLength, 0)
+                    connection.commitText(selected.text, 1)
+                }
             }
         }
     }
@@ -979,6 +992,7 @@ class LiquidGlassImeService : InputMethodService() {
                     contentDescription = if (translationDraft.isBlank()) "جاهزة" else "جارٍ الترجمة"
                 }
                 requestLiveTranslation(translationDraft)
+                updateSmartSuggestions()
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
