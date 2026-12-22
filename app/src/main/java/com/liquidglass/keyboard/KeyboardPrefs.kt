@@ -20,6 +20,8 @@ object KeyboardPrefs {
     private const val KEY_SPACEBAR_CONTENT = "spacebar_content"
     private const val KEY_REDUCED_MOTION = "reduced_motion"
     private const val KEY_SHOW_SUGGESTIONS = "show_suggestions"
+    private const val KEY_AUTOCORRECT = "autocorrect_enabled"
+    private const val KEY_ARABIC_HAMZA_NORMALIZATION = "arabic_hamza_normalization"
     private const val KEY_PERSONAL_LEARNING = "personal_learning_enabled"
     private const val KEY_PERSONAL_DATA_LEARNING = "personal_data_learning_enabled"
     private const val KEY_SMART_CLIPBOARD = "smart_clipboard_enabled"
@@ -151,6 +153,20 @@ object KeyboardPrefs {
     }
 
     /** Learns ordinary words after repeated use; all learning stays on-device. */
+    fun isAutocorrectEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTOCORRECT, true)
+
+    fun setAutocorrectEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTOCORRECT, enabled).apply()
+    }
+
+    fun isArabicHamzaNormalizationEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ARABIC_HAMZA_NORMALIZATION, false)
+
+    fun setArabicHamzaNormalizationEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ARABIC_HAMZA_NORMALIZATION, enabled).apply()
+    }
+
     fun isPersonalLearningEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_PERSONAL_LEARNING, true)
 
