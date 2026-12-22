@@ -14,6 +14,7 @@ object KeyboardPrefs {
     private const val KEY_LAST_ARABIC_LANGUAGE = "last_arabic_language"
     private const val KEY_LANGUAGE_BUTTON_ACTION = "language_button_action"
     private const val KEY_SPACE_SWIPE_LANGUAGE = "space_swipe_language"
+    private const val KEY_KEYBOARD_STYLE = "keyboard_style"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -76,6 +77,14 @@ object KeyboardPrefs {
 
     fun setSpaceSwipeLanguageEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_SPACE_SWIPE_LANGUAGE, enabled).apply()
+    }
+
+    fun getKeyboardStyle(context: Context): String =
+        prefs(context).getString(KEY_KEYBOARD_STYLE, "google") ?: "google"
+
+    fun setKeyboardStyle(context: Context, style: String) {
+        val safeStyle = if (style in setOf("google", "ios", "samsung")) style else "google"
+        prefs(context).edit().putString(KEY_KEYBOARD_STYLE, safeStyle).apply()
     }
 
     fun setArabicDigits(context: Context, enabled: Boolean) {
