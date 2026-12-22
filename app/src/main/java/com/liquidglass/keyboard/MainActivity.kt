@@ -435,7 +435,14 @@ class MainActivity : AppCompatActivity() {
         val opacity = KeyboardPrefs.getGlassOpacity(this)
         val tint = Color.argb((opacity * 1.65f).toInt().coerceIn(28, 165), 230, 226, 238)
         if (KeyboardPrefs.isShowNumRow(this)) {
-            addPreviewKeyRow(rowsHost, (0..9).map { if (KeyboardPrefs.isArabicDigits(this)) "٠١٢٣٤٥٦٧٨٩"[it].toString() else it.toString() }, keyHeight, tint)
+            val westernDigits = if (language.isArabic) {
+                listOf("0", "9", "8", "7", "6", "5", "4", "3", "2", "1")
+            } else {
+                listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+            }
+            val arabicDigits = listOf("٠", "٩", "٨", "٧", "٦", "٥", "٤", "٣", "٢", "١")
+            val digits = if (language.isArabic && KeyboardPrefs.isArabicDigits(this)) arabicDigits else westernDigits
+            addPreviewKeyRow(rowsHost, digits, keyHeight, tint)
         }
         language.rows.forEachIndexed { index, row ->
             addPreviewKeyRow(rowsHost, KeyboardLanguages.visualKeysForDisplay(language, index, row), keyHeight, tint, index == 2)
