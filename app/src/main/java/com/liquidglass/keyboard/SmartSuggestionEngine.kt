@@ -157,7 +157,7 @@ object SmartSuggestionEngine {
         if (trimmed.isEmpty()) return emptyList()
         val isAfterSpace = textBeforeCursor.lastOrNull()?.isWhitespace() == true
         val lastWord = Regex("[\\p{L}]+$").find(trimmed)?.value ?: return emptyList()
-        val normalizedLastWord = normalize(lastWord)
+        val normalizedLastWord = KeyboardTextNormalizer.normalize(lastWord)
         if (normalizedLastWord.isEmpty()) return emptyList()
 
         // A trailing separator means the user finished the previous word:
@@ -170,7 +170,7 @@ object SmartSuggestionEngine {
 
         val suffix = Regex("[\\p{L}]+(?:\\s+[\\p{L}]+)?$").find(trimmed)?.value ?: lastWord
         val phraseDictionary = if (isArabic) arabicPhrases else englishPhrases
-        phraseDictionary[normalize(suffix)]?.let { phrases ->
+        phraseDictionary[KeyboardTextNormalizer.normalize(suffix)]?.let { phrases ->
             return phrases.take(3).map { KeyboardSuggestion(it, suffix.length) }
         }
 
@@ -187,16 +187,11 @@ object SmartSuggestionEngine {
         // suggestions that the offline lexicon can still provide.
         val fallbackWords = if (isArabic) arabicWords else englishWords
         return (dictionaryCandidates.asSequence() + fallbackWords.asSequence())
-            .filter { normalize(it).startsWith(normalizedLastWord) && normalize(it) != normalizedLastWord }
-            .distinctBy { normalize(it) }
+            .filter { KeyboardTextNormalizer.normalize(it).startsWith(normalizedLastWord) && KeyboardTextNormalizer.normalize(it) != normalizedLastWord }
+            .distinctBy { KeyboardTextNormalizer.normalize(it) }
             .take(3)
             .map { KeyboardSuggestion(it, lastWord.length) }
             .toList()
     }
 
-    private fun normalize(value: String): String = value.trim()
-        .lowercase()
-        .replace(Regex("[ًٌٍَُِّْـ]"), "")
-        .replace(Regex("[أإآٱ]"), "ا")
-        .replace('ى', 'ي')
 }
