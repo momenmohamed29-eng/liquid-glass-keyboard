@@ -186,10 +186,8 @@ class LiquidGlassImeService : InputMethodService() {
         suggestionViews.clear()
         lastRenderedSuggestions = emptyList()
         applyPreferredRefreshRate()
+        applyGlassWindowEffect()
         val alpha = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 140)
-        // Never blur or dim the IME window's backdrop: that affects the host app
-        // and can make the entire screen unreadable. MOZERA uses local glass
-        // layers only; backdrop blur is intentionally disabled for the keyboard.
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
         val root = LinearLayout(this).apply {
@@ -202,9 +200,9 @@ class LiquidGlassImeService : InputMethodService() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    Color.argb((104 - alpha / 4).coerceIn(62, 104), 206, 209, 214),
-                    Color.argb((78 - alpha / 4).coerceIn(42, 78), 83, 86, 92),
-                    Color.argb((92 - alpha / 4).coerceIn(48, 92), 18, 19, 22)
+                    Color.argb((48 - alpha / 5).coerceIn(24, 48), 255, 255, 255),
+                    Color.argb((30 - alpha / 6).coerceIn(14, 30), 255, 255, 255),
+                    Color.argb((22 - alpha / 7).coerceIn(10, 22), 255, 255, 255)
                 )
             ).apply {
                 cornerRadii = floatArrayOf(
@@ -1881,7 +1879,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val base = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, baseColors).apply {
             cornerRadius = radius
-            setStroke(dp(1), if (pressed) 0xCCFFFFFF.toInt() else 0x66FFFFFF)
+            setStroke(dp(1), if (pressed) 0xEEFFFFFF.toInt() else if (utility) 0x77FFFFFF else 0x55FFFFFF)
         }
         val reflection = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -1896,7 +1894,7 @@ class LiquidGlassImeService : InputMethodService() {
         val rim = GradientDrawable().apply {
             cornerRadius = radius
             setColor(Color.TRANSPARENT)
-            setStroke(dp(1), if (utility) 0x66FFFFFF else 0x44FFFFFF)
+            setStroke(dp(1), if (utility) 0x77FFFFFF else 0x55FFFFFF)
         }
         return LayerDrawable(arrayOf(base, reflection, rim))
     }
@@ -1905,10 +1903,14 @@ class LiquidGlassImeService : InputMethodService() {
         val radius = dp(radiusDp).toFloat()
         val base = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x667C7E82, 0x44565A60, 0x3324262A)
+            intArrayOf(
+                if (accent) 0x38FFFFFF else 0x2AFFFFFF,
+                if (accent) 0x24FFFFFF else 0x18FFFFFF,
+                0x10FFFFFF
+            )
         ).apply {
             cornerRadius = radius
-            setStroke(dp(1), if (accent) 0x88FFFFFF.toInt() else 0x55FFFFFF.toInt())
+            setStroke(dp(1), if (accent) 0x88FFFFFF.toInt() else 0x66FFFFFF.toInt())
         }
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -2222,6 +2224,23 @@ class LiquidGlassImeService : InputMethodService() {
         } catch (_: Exception) {
         }
         super.onDestroy()
+    }
+
+    /**
+     * Uses Android's native blur-behind only for the IME window bounds.
+     * The host app outside the keyboard window is never targeted. Older
+     * Android versions keep the translucent layered-glass fallback.
+     */
+    private fun applyGlassWindowEffect() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val imeWindow = getWindow()?.window ?: return
+        runCatching {
+            imeWindow.setDimAmount(0f)
+            imeWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            imeWindow.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            imeWindow.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            imeWindow.setBackgroundBlurRadius(dp(22))
+        }
     }
 
     private fun applyPreferredRefreshRate() {
