@@ -1,6 +1,8 @@
 package com.liquidglass.keyboard
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -9,17 +11,11 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.RecognizerIntent
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.GridLayout
-import android.widget.HorizontalScrollView
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -46,10 +42,12 @@ class LiquidGlassImeService : InputMethodService() {
         listOf("z", "x", "c", "v", "b", "n", "m")
     )
 
+    // Arabic has no uppercase state, so its third row must not contain Shift.
+    // Nine letters leave proper room for the two utility keys on that row.
     private val arabicRows = listOf(
         listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
         listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"),
-        listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ", "د")
+        listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز")
     )
 
     private val symbolRows = listOf(
@@ -61,8 +59,6 @@ class LiquidGlassImeService : InputMethodService() {
     override fun onCreateInputView(): View {
         val prefs = getSharedPreferences("liquid_glass_prefs", MODE_PRIVATE)
         val alpha = (prefs.getFloat("glass_alpha", 0.72f).coerceIn(0.25f, 1.0f) * 255).toInt()
-        // The setting controls each letter-row height; the complete keyboard
-        // then grows naturally around the toolbar and bottom action row.
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
         val root = LinearLayout(this).apply {
@@ -75,7 +71,6 @@ class LiquidGlassImeService : InputMethodService() {
             setBackgroundColor((alpha shl 24) or 0x101826)
         }
 
-        // شريط علوي مختصر
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -87,21 +82,15 @@ class LiquidGlassImeService : InputMethodService() {
             isSymbolsLayout = false
             setInputView(onCreateInputView())
         }
-
         val symBtn = makeActionButton(if (isSymbolsLayout) "ABC" else "?123") {
             isSymbolsLayout = !isSymbolsLayout
             setInputView(onCreateInputView())
         }
-
-        val voiceBtn = makeActionButton("🎤") {
-            launchVoiceInput()
-        }
-
+        val voiceBtn = makeActionButton("🎤") { launchVoiceInput() }
         val settingsBtn = makeActionButton("⚙") {
-            val intent = Intent(this, MainActivity::class.java).apply {
+            startActivity(Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(intent)
+            })
         }
 
         topBar.addView(langBtn)
@@ -113,7 +102,6 @@ class LiquidGlassImeService : InputMethodService() {
         topBar.addView(settingsBtn)
         root.addView(topBar)
 
-        // منطقة الحروف
         val keysContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -141,8 +129,14 @@ class LiquidGlassImeService : InputMethodService() {
                 }
             }
 
-            if (rowIndex == 2 && !isSymbolsLayout) {
-                val shiftBtn = makeKeyButton(if (isCapsLock) "⇪" else "⇧") {
+            // Center the nine-key home row instead of stretching its keys.
+            if (rowIndex == 1 && !isSymbolsLayout && !isArabicLayout) {
+                rowLayout.addView(spacer(0), LinearLayout.LayoutParams(0, 1, 0.5f))
+            }
+
+            // Shift is meaningful only for English letters.
+            if (rowIndex == 2 && !isSymbolsLayout && !isArabicLayout) {
+                rowLayout.addView(makeUtilityKey(if (isCapsLock) "⇪" else "⇧") {
                     if (isShiftActive) {
                         isCapsLock = !isCapsLock
                         isShiftActive = isCapsLock
@@ -150,48 +144,51 @@ class LiquidGlassImeService : InputMethodService() {
                         isShiftActive = true
                     }
                     setInputView(onCreateInputView())
-                }
-                rowLayout.addView(shiftBtn, keyParams(1.35f))
+                }, weightedKey(1.35f))
             }
 
-            for (key in row) {
+            row.forEach { key ->
                 val label = if (!isArabicLayout && !isSymbolsLayout && (isShiftActive || isCapsLock)) {
                     key.uppercase()
-                } else {
-                    key
-                }
-                val btn = makeKeyButton(label) {
+                } else key
+                rowLayout.addView(makeKeyButton(label) {
                     currentInputConnection?.commitText(label, 1)
-                    if (isShiftActive && !isCapsLock) {
+                    if (isShiftActive && !isCapsLock && !isArabicLayout) {
                         isShiftActive = false
                         setInputView(onCreateInputView())
                     }
-                }
-                rowLayout.addView(btn, keyParams(1f))
+                }, weightedKey(1f))
+            }
+
+            if (rowIndex == 1 && !isSymbolsLayout && !isArabicLayout) {
+                rowLayout.addView(spacer(0), LinearLayout.LayoutParams(0, 1, 0.5f))
             }
 
             if (rowIndex == 2) {
-                val delBtn = makeKeyButton("⌫") {
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-                }.apply {
-                    setOnLongClickListener {
-                        isDeleting = true
-                        handler.post(deleteRunnable)
-                        true
-                    }
-                    setOnTouchListener { _, event ->
-                        if (event.action == android.view.MotionEvent.ACTION_UP ||
-                            event.action == android.view.MotionEvent.ACTION_CANCEL
-                        ) {
-                            isDeleting = false
-                            handler.removeCallbacks(deleteRunnable)
-                        }
-                        false
-                    }
+                if (isArabicLayout || isSymbolsLayout) {
+                    rowLayout.addView(spacer(dp(5)))
+                } else {
+                    // The trailing spacer is deliberately narrow and consistent.
+                    rowLayout.addView(spacer(dp(5)))
                 }
-                // Keep deletion comfortably separated from the last letter.
-                rowLayout.addView(spacer(dp(5)))
-                rowLayout.addView(delBtn, keyParams(1.35f))
+                val deleteKey = makeUtilityKey("⌫") {
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                }
+                deleteKey.setOnLongClickListener {
+                    isDeleting = true
+                    handler.post(deleteRunnable)
+                    true
+                }
+                deleteKey.setOnTouchListener { _, event ->
+                    if (event.action == MotionEvent.ACTION_UP ||
+                        event.action == MotionEvent.ACTION_CANCEL
+                    ) {
+                        isDeleting = false
+                        handler.removeCallbacks(deleteRunnable)
+                    }
+                    false
+                }
+                rowLayout.addView(deleteKey, weightedKey(1.35f))
             }
 
             keysContainer.addView(rowLayout)
@@ -199,22 +196,18 @@ class LiquidGlassImeService : InputMethodService() {
 
         root.addView(keysContainer)
 
-        // الصف السفلي: مسافة + إدخال
         val bottomRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(46)
-            ).apply {
-                topMargin = dp(4)
-            }
+            ).apply { topMargin = dp(4) }
         }
 
         val spaceBtn = makeKeyButton(if (isArabicLayout) "مسافة" else "Space") {
             currentInputConnection?.commitText(" ", 1)
         }
-
         val enterLabel = when (currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
             EditorInfo.IME_ACTION_SEARCH -> "بحث"
             EditorInfo.IME_ACTION_SEND -> "إرسال"
@@ -222,17 +215,13 @@ class LiquidGlassImeService : InputMethodService() {
             EditorInfo.IME_ACTION_NEXT -> "التالي"
             else -> "↵"
         }
-
         val enterBtn = makeActionButton(enterLabel) {
             val ic = currentInputConnection ?: return@makeActionButton
             val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0
             if (action != 0 && action != EditorInfo.IME_ACTION_NONE) {
                 ic.performEditorAction(action)
-            } else {
-                sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
-            }
+            } else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
-
         bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 4f))
         bottomRow.addView(spacer(dp(6)))
         bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.3f))
@@ -241,14 +230,55 @@ class LiquidGlassImeService : InputMethodService() {
         return root
     }
 
-    private fun makeKeyButton(text: String, onClick: () -> Unit): Button {
-        return Button(this).apply {
+    // TextView avoids Android Button's per-label minimum widths and built-in insets.
+    // Every letter key now uses the same fixed height, weight, and drawable bounds.
+    private fun makeKeyButton(text: String, onClick: () -> Unit): TextView =
+        makeGlassKey(text, false, onClick)
+
+    private fun makeUtilityKey(text: String, onClick: () -> Unit): TextView =
+        makeGlassKey(text, true, onClick)
+
+    private fun makeGlassKey(text: String, utility: Boolean, onClick: () -> Unit): TextView {
+        val normalFill = if (utility) 0x554B83D8 else 0x332FFFFFF
+        val pressedFill = if (utility) 0x8878AFFF.toInt() else 0x665D789A
+        return TextView(this).apply {
             this.text = text
-            textSize = 17f
-            setTextColor(0xFFFFFFFF.toInt())
-            setBackgroundColor(0x33FFFFFF)
-            isAllCaps = false
+            textSize = if (utility) 17f else 19f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            minWidth = 0
+            minHeight = 0
             setPadding(0, 0, 0, 0)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(if (utility) 13 else 11).toFloat()
+                setColor(normalFill)
+                setStroke(dp(1), if (utility) 0x667DB5FF else 0x44FFFFFF)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnTouchListener { view, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        view.background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = dp(if (utility) 13 else 11).toFloat()
+                            setColor(pressedFill)
+                            setStroke(dp(1), 0x99FFFFFF.toInt())
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        view.background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = dp(if (utility) 13 else 11).toFloat()
+                            setColor(normalFill)
+                            setStroke(dp(1), if (utility) 0x667DB5FF else 0x44FFFFFF)
+                        }
+                    }
+                }
+                false
+            }
             setOnClickListener {
                 vibrateKey()
                 onClick()
@@ -256,33 +286,37 @@ class LiquidGlassImeService : InputMethodService() {
         }
     }
 
-    private fun makeActionButton(text: String, onClick: () -> Unit): Button {
-        return Button(this).apply {
+    private fun makeActionButton(text: String, onClick: () -> Unit): TextView =
+        TextView(this).apply {
             this.text = text
             textSize = 13f
             setTextColor(0xFFE6F4FF.toInt())
-            setBackgroundColor(0x443B82F6)
-            isAllCaps = false
-            setPadding(dp(8), 0, dp(8), 0)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            minWidth = 0
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(0x443B82F6)
+                setStroke(dp(1), 0x667DB5FF)
+            }
             setOnClickListener {
                 vibrateKey()
                 onClick()
             }
         }
-    }
 
-    private fun keyParams(weight: Float): LinearLayout.LayoutParams {
-        return LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply {
+    private fun weightedKey(weight: Float): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply {
             leftMargin = dp(2)
             rightMargin = dp(2)
         }
-    }
 
-    private fun spacer(width: Int): View {
-        return View(this).apply {
+    private fun spacer(width: Int): View =
+        View(this).apply {
             layoutParams = LinearLayout.LayoutParams(width, 1)
         }
-    }
 
     private fun vibrateKey() {
         if (!KeyboardPrefs.isHapticEnabled(this)) return
@@ -302,14 +336,8 @@ class LiquidGlassImeService : InputMethodService() {
     private fun launchVoiceInput() {
         try {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(
-                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                )
-                putExtra(
-                    RecognizerIntent.EXTRA_LANGUAGE,
-                    if (isArabicLayout) "ar-EG" else "en-US"
-                )
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isArabicLayout) "ar-EG" else "en-US")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)
@@ -323,7 +351,6 @@ class LiquidGlassImeService : InputMethodService() {
         super.onDestroy()
     }
 
-    private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics.density).toInt()
-    }
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 }
