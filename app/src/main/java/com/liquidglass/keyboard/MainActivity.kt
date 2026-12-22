@@ -97,6 +97,20 @@ class MainActivity : AppCompatActivity() {
             KeyboardPrefs.isSpaceSwipeLanguageEnabled(this)
         ) { KeyboardPrefs.setSpaceSwipeLanguageEnabled(this, it) })
 
+        root.addView(makeActionButton("محتوى زر المسافة") {
+            val modes = arrayOf("إظهار اللغة الحالية (AR / EN)", "إظهار رمز التطبيق", "إخفاء اللغة والرمز")
+            val values = arrayOf("language", "brand", "hidden")
+            val selected = values.indexOf(KeyboardPrefs.getSpacebarContent(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("ماذا يظهر على زر المسافة؟")
+                .setSingleChoiceItems(modes, selected) { dialog, which ->
+                    KeyboardPrefs.setSpacebarContent(this, values[which])
+                    dialog.dismiss()
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
+        })
+
         val heightValue = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 15f
