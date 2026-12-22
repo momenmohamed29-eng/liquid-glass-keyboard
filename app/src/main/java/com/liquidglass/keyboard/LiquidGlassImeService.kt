@@ -165,7 +165,7 @@ class LiquidGlassImeService : InputMethodService() {
     private val deleteRunnable = object : Runnable {
         override fun run() {
             if (!isDeleting) return
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            deleteKeyboardText()
             handler.postDelayed(this, 65L)
         }
     }
@@ -448,7 +448,7 @@ class LiquidGlassImeService : InputMethodService() {
                         switchPrimaryLanguage()
                     } else {
                         vibrateKey()
-                        currentInputConnection?.commitText(" ", 1)
+                        commitKeyboardText(" ")
                     }
                     true
                 }
@@ -885,8 +885,11 @@ class LiquidGlassImeService : InputMethodService() {
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         languageRow.addView(languageButton("⇄") {
             val oldSource = translationSourceLanguage
-            translationSourceLanguage = if (translationTargetLanguage == "auto") "en" else translationTargetLanguage
-            translationTargetLanguage = if (oldSource == "auto") "en" else oldSource
+            val oldTarget = translationTargetLanguage
+            translationSourceLanguage = if (oldSource == "auto") oldTarget else oldTarget
+            translationTargetLanguage = if (oldSource == "auto") {
+                if (oldTarget == "en") "ar" else "en"
+            } else oldSource
             translationResult = null
             setInputView(onCreateInputView())
         }, LinearLayout.LayoutParams(dp(48), dp(42)))
@@ -977,6 +980,8 @@ class LiquidGlassImeService : InputMethodService() {
         connection.commitText(translated, 1)
         translationResult = null
         translationSourceText = ""
+        translationDraft = ""
+        translationInputField = null
         translationInputConnection = null
         translationSourceWasSelection = false
         translationReplaceLength = 0
