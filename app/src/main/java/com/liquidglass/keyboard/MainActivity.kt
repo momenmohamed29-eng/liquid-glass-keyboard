@@ -564,7 +564,7 @@ class MainActivity : AppCompatActivity() {
         countLabel.text = "عدد الأدوات الظاهرة: ${countSeek.progress + 1}"
         countSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                countLabel.text = "عدد الأدوات الظاهرة: ${progress + 2}"
+                countLabel.text = "عدد الأدوات الظاهرة: ${progress + 1}"
                 if (fromUser) KeyboardPrefs.setToolbarVisibleCount(this@MainActivity, progress + 1)
             }
             override fun onStartTrackingTouch(bar: SeekBar?) = Unit
