@@ -745,16 +745,10 @@ class LiquidGlassImeService : InputMethodService() {
     private var activeTranslator: Translator? = null
 
     private fun translateInKeyboard(source: String) {
-        val sourceLanguage = if (currentLanguage.isArabic) {
-            com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
-        } else {
-            com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
-        }
-        val targetLanguage = if (currentLanguage.isArabic) {
-            com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
-        } else {
-            com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
-        }
+        // Detect the actual source script, even when the selected keyboard language differs.
+        val sourceIsArabic = source.any { Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC }
+        val sourceLanguage = if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ARABIC else com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
+        val targetLanguage = if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH else com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
         activeTranslator?.close()
         val translator = Translation.getClient(
             TranslatorOptions.Builder()
