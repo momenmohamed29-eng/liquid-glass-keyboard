@@ -12,7 +12,7 @@ internal object AutocorrectEngine {
         if (!isArabic && word.firstOrNull()?.isUpperCase() == true) return null
 
         val normalized = KeyboardTextNormalizer.normalize(word)
-        if (normalized.length < 4) return null
+        if (normalized.length < 3) return null
         val maxDistance = if (normalized.length >= 8) 2 else 1
         val ranked = candidates.asSequence()
             .filter { candidate ->
