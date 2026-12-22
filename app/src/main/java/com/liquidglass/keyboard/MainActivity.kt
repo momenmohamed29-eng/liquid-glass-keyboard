@@ -192,6 +192,9 @@ class MainActivity : AppCompatActivity() {
         tools.addView(settingSwitch("إظهار اقتراحات الكلمات والعبارات", KeyboardPrefs.isShowSuggestionsEnabled(this)) {
             KeyboardPrefs.setShowSuggestionsEnabled(this, it)
         })
+        tools.addView(settingSwitch("تعلّم الكلمات التي أكرر كتابتها", KeyboardPrefs.isPersonalLearningEnabled(this)) {
+            KeyboardPrefs.setPersonalLearningEnabled(this, it)
+        })
         tools.addView(settingSwitch("تفعيل الحافظة الذكية واستقبال الصور", KeyboardPrefs.isSmartClipboardEnabled(this)) { enabled ->
             KeyboardPrefs.setSmartClipboardEnabled(this, enabled)
             if (enabled && getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
@@ -231,6 +234,21 @@ class MainActivity : AppCompatActivity() {
 
         val privacy = section("الخصوصية والتحكم", "حماية الحقول الحساسة وتقليل البيانات المعالجة")
         privacy.addView(infoRow("حقول كلمات المرور", "يتم تعطيل اقتراحات الكتابة تلقائيًا في حقول كلمات المرور المعروفة. لا تستخدم الإملاء الصوتي داخل الحقول الحساسة."))
+        privacy.addView(settingSwitch("حفظ الإيميلات وأرقام الهاتف في القاموس الشخصي", KeyboardPrefs.isPersonalDataLearningEnabled(this)) {
+            KeyboardPrefs.setPersonalDataLearningEnabled(this, it)
+        })
+        privacy.addView(infoRow("تشفير القاموس الشخصي", "الكلمات والإيميلات وأرقام الهاتف التي تسمح بحفظها تُخزّن مشفّرة على هذا الجهاز فقط، ولا تتم مزامنتها أو إرسالها. إيقاف حفظ البيانات الشخصية يمسح الإيميلات والأرقام المحفوظة."))
+        privacy.addView(actionButton("مسح كل ما تعلّمه MOZERA", "⌫") {
+            AlertDialog.Builder(this)
+                .setTitle("مسح القاموس الشخصي")
+                .setMessage("سيتم حذف الكلمات والإيميلات وأرقام الهاتف التي تعلّمها MOZERA من هذا الجهاز.")
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("مسح") { _, _ ->
+                    PersonalLexiconStore.clear(this)
+                    android.widget.Toast.makeText(this, "تم مسح القاموس الشخصي.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                .show()
+        })
         privacy.addView(infoRow("التحكم في الاقتراحات", "يمكن إيقاف شريط الاقتراحات من قسم شريط الأدوات والاقتراحات."))
         root.addView(privacy)
 
