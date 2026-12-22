@@ -94,7 +94,7 @@ object SmartSuggestionEngine {
             return phrases.take(3).map { KeyboardSuggestion(it, suffix.length) }
         }
 
-        val lastWord = suffix.substringAfterLast(Regex("\\s+")).let(::normalize)
+        val lastWord = suffix.trim().split(Regex("\\s+")).last().let(::normalize)
         if (lastWord.isEmpty()) return emptyList()
 
         val dictionary = if (isArabic) arabic else english
