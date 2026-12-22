@@ -957,8 +957,19 @@ class LiquidGlassImeService : InputMethodService() {
             return
         }
         val connectionAtRequest = currentInputConnection ?: return
-        // Detect the actual source script, even when the selected keyboard language differs.
-        val sourceIsArabic = source.any { Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC }
+        // Detect the dominant written language instead of treating one Arabic
+        // character inside an English sentence as an Arabic source.
+        val arabicLetters = source.count {
+            Character.isLetter(it) && Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC
+        }
+        val latinLetters = source.count {
+            Character.isLetter(it) && Character.UnicodeScript.of(it) == Character.UnicodeScript.LATIN
+        }
+        val sourceIsArabic = when {
+            arabicLetters > latinLetters -> true
+            latinLetters > arabicLetters -> false
+            else -> currentLanguage.isArabic
+        }
         val sourceLanguage = if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ARABIC else com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
         val configuredTarget = KeyboardPrefs.getTranslationTarget(this)
         val targetLanguage = when (configuredTarget) {
