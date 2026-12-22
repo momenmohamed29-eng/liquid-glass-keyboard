@@ -29,7 +29,7 @@ object KeyboardDictionary {
         onResult: (List<String>) -> Unit
     ) {
         val normalizedPrefix = normalize(prefix)
-        if (normalizedPrefix.length < 2) {
+        if (normalizedPrefix.isEmpty()) {
             onResult(emptyList())
             return
         }
@@ -44,9 +44,14 @@ object KeyboardDictionary {
                     englishIndex ?: load(appContext, "dictionary/en_words.txt").also { englishIndex = it }
                 }
             }
-            val candidates = index.byFirstTwoLetters[normalizedPrefix.take(2)].orEmpty()
-                .asSequence()
+            val bucket = if (normalizedPrefix.length == 1) {
+                index.byFirstLetter[normalizedPrefix.first()].orEmpty()
+            } else {
+                index.byFirstTwoLetters[normalizedPrefix.take(2)].orEmpty()
+            }
+            val candidates = bucket.asSequence()
                 .filter { normalize(it).startsWith(normalizedPrefix) && normalize(it) != normalizedPrefix }
+                .distinctBy { normalize(it) }
                 .take(3)
                 .toList()
             mainHandler.post { onResult(candidates) }
