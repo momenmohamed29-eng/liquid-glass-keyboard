@@ -75,7 +75,7 @@ object KeyboardLanguages {
         ar("ar-EG", "العربية — مصر", "ar-EG", false),
         ar("ar-SA", "العربية — السعودية", "ar-SA"),
         ar("ar-AE", "العربية — الإمارات", "ar-AE"),
-        ar("ar-MA", "العربية — المغرب", "ar-MA"),
+        ar("ar-MA", "العربية — المغرب", "ar-MA", true),
         ar("ar-DZ", "العربية — الجزائر", "ar-DZ"),
         ar("ar-TN", "العربية — تونس", "ar-TN"),
         ar("ar-LY", "العربية — ليبيا", "ar-LY"),
