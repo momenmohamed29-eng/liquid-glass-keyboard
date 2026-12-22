@@ -67,6 +67,22 @@ class MainActivity : AppCompatActivity() {
             showLanguageDialog(languageStatus)
         }
         root.addView(languageButton)
+        root.addView(makeActionButton("تخصيص وظيفة زر اللغة") {
+            val options = arrayOf("التبديل الفوري للغة التالية", "فتح قائمة اللغات")
+            val selected = if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") 1 else 0
+            AlertDialog.Builder(this)
+                .setTitle("عند الضغط على زر 🌐")
+                .setSingleChoiceItems(options, selected) { dialog, which ->
+                    KeyboardPrefs.setLanguageButtonAction(this, if (which == 1) "picker" else "switch")
+                    dialog.dismiss()
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
+        })
+        root.addView(makeSwitch(
+            "السحب أفقيًا على زر المسافة للتبديل بين اللغات",
+            KeyboardPrefs.isSpaceSwipeLanguageEnabled(this)
+        ) { KeyboardPrefs.setSpaceSwipeLanguageEnabled(this, it) })
 
         val heightValue = TextView(this).apply {
             setTextColor(Color.WHITE)
