@@ -1133,6 +1133,16 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun launchVoiceInput() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            isVoicePanelVisible = true
+            voiceStatus = "هنطلب إذن الميكروفون من نافذة النظام مرة واحدة."
+            setInputView(onCreateInputView())
+            startActivity(Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("request_audio_permission", true)
+            })
+            return
+        }
         isVoicePanelVisible = !isVoicePanelVisible
         if (!isVoicePanelVisible) {
             stopInlineVoice(cancel = true)
@@ -1212,7 +1222,7 @@ class LiquidGlassImeService : InputMethodService() {
 
     private fun startInlineVoice() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            voiceStatus = "يلزم السماح بالميكروفون من إعدادات التطبيق أولاً."
+            voiceStatus = "اسمح باستخدام الميكروفون من نافذة الإذن التي ستظهر."
             refreshVoicePanel()
             return
         }
