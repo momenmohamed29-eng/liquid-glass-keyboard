@@ -202,6 +202,7 @@ class MainActivity : AppCompatActivity() {
         })
         card.addView(android.view.View(this).apply { setBackgroundColor(line) },
             fullWidth().apply { height = dp(1); bottomMargin = dp(10) })
+        card.layoutParams = fullWidth().apply { bottomMargin = dp(12) }
         return card
     }
 
