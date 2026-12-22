@@ -62,7 +62,9 @@ class LiquidGlassImeService : InputMethodService() {
     private val blurStateListener = java.util.function.Consumer<Boolean> { enabled ->
         handler.post {
             val imeWindow = getWindow()?.window ?: return@post
-            runCatching { imeWindow.setBackgroundBlurRadius(if (enabled) dp(42) else 0) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { imeWindow.setBackgroundBlurRadius(if (enabled) dp(42) else 0) }
+            }
         }
     }
     private var blurListenerRegistered = false
@@ -2647,6 +2649,7 @@ class LiquidGlassImeService : InputMethodService() {
      * Do not use BLUR_BEHIND: that blurs the underlying app screen, not just
      * the keyboard's glass material. The OS/OEM can disable blur at runtime.
      */
+    @android.annotation.SuppressLint("NewApi")
     private fun applyGlassWindowEffect() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val imeWindow = getWindow()?.window ?: return
