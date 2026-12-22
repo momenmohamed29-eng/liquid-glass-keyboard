@@ -558,14 +558,14 @@ class MainActivity : AppCompatActivity() {
         val countLabel = TextView(this).apply { setTextColor(textPrimary); textSize = 13f }
         content.addView(countLabel)
         val countSeek = SeekBar(this).apply {
-            max = 6
-            progress = KeyboardPrefs.getToolbarVisibleCount(this@MainActivity) - 2
+            max = 4
+            progress = KeyboardPrefs.getToolbarVisibleCount(this@MainActivity) - 1
         }
-        countLabel.text = "عدد الأدوات الظاهرة: ${countSeek.progress + 2}"
+        countLabel.text = "عدد الأدوات الظاهرة: ${countSeek.progress + 1}"
         countSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 countLabel.text = "عدد الأدوات الظاهرة: ${progress + 2}"
-                if (fromUser) KeyboardPrefs.setToolbarVisibleCount(this@MainActivity, progress + 2)
+                if (fromUser) KeyboardPrefs.setToolbarVisibleCount(this@MainActivity, progress + 1)
             }
             override fun onStartTrackingTouch(bar: SeekBar?) = Unit
             override fun onStopTrackingTouch(bar: SeekBar?) = Unit
@@ -638,6 +638,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun toolbarActionName(action: String): String = when (action) {
         "translate" -> "الترجمة"
+        "copy" -> "نسخ"
+        "cut" -> "قص"
+        "paste" -> "لصق"
         "stickers" -> "الملصقات"
         "emoji" -> "الإيموجي"
         "clipboard" -> "الحافظة"
