@@ -1,8 +1,9 @@
 package com.liquidglass.keyboard
 
 /**
- * Lightweight on-device phrase and completion suggestions.
- * This is an initial local engine, not a generative AI model.
+ * First offline suggestion layer for MOZERA.
+ * It provides phrase completions and common conversational continuations without
+ * sending typed text to a server. It is intentionally transparent, not generative AI.
  */
 object SmartSuggestionEngine {
     private val arabic = mapOf(
@@ -17,7 +18,18 @@ object SmartSuggestionEngine {
         "معلش" to listOf("ولا يهمك", "حصل خير", "متقلقش"),
         "مبروك" to listOf("ألف مبروك", "تستاهل كل خير", "ربنا يفرحك"),
         "ازيك" to listOf("إزيك عامل إيه؟", "أخبارك إيه؟", "يا رب تكون بخير"),
-        "ازيك؟" to listOf("الحمد لله، إنت عامل إيه؟", "كويس الحمد لله، أخبارك؟")
+        "إزيك" to listOf("الحمد لله، إنت عامل إيه؟", "كويس الحمد لله، أخبارك؟"),
+        "الحمد" to listOf("الحمد لله", "الحمد لله على كل حال", "الحمد لله دائمًا"),
+        "ان" to listOf("إن شاء الله", "أنا", "إن شاء الله خير"),
+        "إن" to listOf("إن شاء الله", "إن شاء الله خير", "إن شاء الله قريب"),
+        "ربنا" to listOf("ربنا يكرمك", "ربنا يخليك", "ربنا يوفقك"),
+        "محتاج" to listOf("محتاج مساعدتك", "محتاج أعرف", "محتاج منك خدمة"),
+        "ممكن" to listOf("ممكن تساعدني؟", "ممكن توضحلي؟", "ممكن نتكلم؟"),
+        "بكره" to listOf("بكرة إن شاء الله", "بكرة مناسب؟", "بكرة نتفق"),
+        "النهارده" to listOf("النهارده إن شاء الله", "النهارده مناسب", "النهارده نتكلم"),
+        "بحبك" to listOf("ربنا يخليك", "وأنا كمان", "كلامك جميل"),
+        "موافق" to listOf("موافق تمامًا", "اتفقنا", "تمام، نبدأ"),
+        "شكرا ليك" to listOf("العفو، تحت أمرك", "ده واجبي", "ولا يهمك")
     )
     private val english = mapOf(
         "hello" to listOf("How are you?", "Hope you're doing well", "What's up?"),
@@ -29,22 +41,33 @@ object SmartSuggestionEngine {
         "please" to listOf("Please let me know", "Whenever you can", "Thank you"),
         "congrats" to listOf("Congratulations!", "Well deserved!", "So happy for you"),
         "see" to listOf("See you soon", "See you later", "See you tomorrow"),
-        "love" to listOf("Love that!", "Lovely to hear", "That's wonderful")
+        "love" to listOf("Love that!", "Lovely to hear", "That's wonderful"),
+        "how" to listOf("How are you?", "How can I help?", "How does that sound?"),
+        "what" to listOf("What do you think?", "What's happening?", "What can I do?"),
+        "i" to listOf("I think so", "I understand", "I will check"),
+        "can" to listOf("Can you help me?", "Can we talk?", "Can you explain?"),
+        "see you" to listOf("See you soon", "See you tomorrow", "Talk to you later"),
+        "good morning" to listOf("Good morning! How are you?", "Hope you have a great day")
     )
     private val arabicCompletions = listOf(
-        "الحمد لله", "إن شاء الله", "ربنا يكرمك", "بإذن الله", "عامل إيه", "أخبارك إيه"
+        "الحمد لله", "إن شاء الله", "ربنا يكرمك", "بإذن الله", "عامل إيه", "أخبارك إيه",
+        "من فضلك", "لو سمحت", "على فكرة", "في أقرب وقت", "أنا معاك", "تحت أمرك"
     )
     private val englishCompletions = listOf(
-        "actually", "amazing", "because", "definitely", "exactly", "hopefully", "interesting", "probably"
+        "actually", "amazing", "because", "definitely", "exactly", "hopefully",
+        "interesting", "probably", "understand", "appreciate", "tomorrow", "together"
     )
 
-    fun suggest(word: String, isArabic: Boolean): List<String> {
-        val normalized = word.trim().lowercase()
+    fun suggest(input: String, isArabic: Boolean): List<String> {
+        val normalized = input.trim()
+            .lowercase()
+            .replace(Regex("[ًٌٍَُِّْـ]"), "")
+            .trimEnd('؟', '?', '!', '.', ',', '،', ':', ';')
         if (normalized.isEmpty()) return emptyList()
-        val exact = (if (isArabic) arabic else english)[normalized]
-        if (exact != null) return exact.take(3)
-        val source = if (isArabic) arabicCompletions else englishCompletions
-        val completions = source.filter { it.startsWith(normalized, ignoreCase = true) }
-        return completions.take(3)
+        val dictionary = if (isArabic) arabic else english
+        dictionary[normalized]?.let { return it.take(3) }
+        val candidates = (if (isArabic) arabicCompletions else englishCompletions)
+            .filter { it.startsWith(normalized, ignoreCase = true) }
+        return candidates.take(3)
     }
 }
