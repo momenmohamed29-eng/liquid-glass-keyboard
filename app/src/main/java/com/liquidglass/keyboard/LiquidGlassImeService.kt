@@ -34,9 +34,15 @@ import android.text.InputType
 
 class LiquidGlassImeService : InputMethodService() {
 
+    companion object { const val ACTION_LAYOUT_CHANGED = "com.liquidglass.keyboard.ACTION_LAYOUT_CHANGED" }
+
     private val handler = Handler(Looper.getMainLooper())
     private val voiceResultReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_LAYOUT_CHANGED) {
+                if (isInputViewShown) setInputView(onCreateInputView())
+                return
+            }
             val transcript = intent?.getStringExtra(VoiceInputActivity.EXTRA_TRANSCRIPT)
                 ?.trim().orEmpty()
             if (transcript.isNotEmpty()) showVoiceReviewDialog(transcript)
@@ -45,7 +51,7 @@ class LiquidGlassImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        val filter = IntentFilter(VoiceInputActivity.ACTION_VOICE_RESULT)
+        val filter = IntentFilter(VoiceInputActivity.ACTION_VOICE_RESULT).apply { addAction(ACTION_LAYOUT_CHANGED) }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(voiceResultReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
