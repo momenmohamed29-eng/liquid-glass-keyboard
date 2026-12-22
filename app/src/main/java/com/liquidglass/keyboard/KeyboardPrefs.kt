@@ -52,7 +52,7 @@ object KeyboardPrefs {
         prefs(context).edit().putBoolean(KEY_SHOW_NUM_ROW, enabled).apply()
     }
 
-    fun isArabicDigits(context: Context): Boolean = isArabicDigits(context, true)
+    fun isArabicDigits(context: Context): Boolean = isArabicDigits(context, false)
 
     fun isArabicDigits(context: Context, defaultValue: Boolean): Boolean =
         prefs(context).getBoolean(KEY_ARABIC_DIGITS, defaultValue)
