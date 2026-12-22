@@ -1,12 +1,10 @@
 name: Build Debug APK
 
-# Serialize builds on this branch without canceling an active verification run.
-# GitHub may replace a pending run, but the running test/build is allowed to finish.
+# Verify the newest branch state. Superseded commits do not need separate
+# full builds; the latest run includes all cumulative changes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Keep every pending run and execute them FIFO instead of replacing the
-  # previous waiting run whenever another commit is pushed.
-  queue: max
+  cancel-in-progress: true
 
 on:
   push:
