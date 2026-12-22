@@ -1,6 +1,8 @@
 package com.liquidglass.keyboard
 
 import android.app.AlertDialog
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -19,6 +21,7 @@ import androidx.appcompat.app.AppCompatActivity
 
 /** MOZERA settings hub: grouped controls with a consistent dark/glass design system. */
 class MainActivity : AppCompatActivity() {
+    companion object { private const val REQUEST_AUDIO_PERMISSION = 741 }
     private val ink = Color.rgb(7, 10, 16)
     private val textPrimary = Color.rgb(245, 248, 255)
     private val textSecondary = Color.rgb(183, 185, 190)
@@ -164,11 +167,33 @@ class MainActivity : AppCompatActivity() {
 
         scroll.addView(root)
         setContentView(scroll)
+        if (intent.getBooleanExtra("request_audio_permission", false)) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                sendBroadcast(Intent(LiquidGlassImeService.ACTION_START_VOICE).setPackage(packageName))
+                finish()
+            } else {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO_PERMISSION)
+            }
+        }
         if (intent.getBooleanExtra("open_language_settings", false)) {
             languageStatus.post { showLanguageDialog(languageStatus) }
         }
         if (intent.getBooleanExtra("open_toolbar_customizer", false)) {
             scroll.post { showToolbarCustomizer() }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_AUDIO_PERMISSION) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                sendBroadcast(Intent(LiquidGlassImeService.ACTION_START_VOICE).setPackage(packageName))
+            } else {
+                android.widget.Toast.makeText(this, "لم يتم منح إذن الميكروفون. يمكنك المحاولة مرة أخرى من زر الميكروفون.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            finish()
         }
     }
 
