@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -29,6 +30,8 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 
 /** MOZERA settings hub: grouped controls with a consistent dark/glass design system. */
 class MainActivity : AppCompatActivity() {
+    private var livePreviewPanel: LinearLayout? = null
+    private var livePreviewRows: LinearLayout? = null
     companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742; private const val REQUEST_MIC_SETTINGS = 743 }
     private val ink = Color.rgb(39, 21, 34)
     private val textPrimary = Color.rgb(245, 248, 255)
@@ -246,8 +249,26 @@ class MainActivity : AppCompatActivity() {
         })
         root.addView(identity)
 
+        root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, dp(104))
         scroll.addView(root)
-        setContentView(scroll)
+        val screen = FrameLayout(this)
+        screen.addView(scroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        val previewButton = Button(this).apply {
+            text = "⌨  معاينة"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 28, true)
+            elevation = dp(12).toFloat()
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setOnClickListener { toggleLiveKeyboardPreview(screen, this) }
+        }
+        screen.addView(previewButton, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, dp(52), Gravity.BOTTOM or Gravity.END
+        ).apply { setMargins(dp(16), dp(8), dp(16), dp(18)) })
+        setContentView(screen)
         if (intent.getBooleanExtra("request_audio_permission", false)) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 sendBroadcast(Intent(LiquidGlassImeService.ACTION_START_VOICE).setPackage(packageName))
@@ -347,6 +368,96 @@ class MainActivity : AppCompatActivity() {
 
     private fun notifyKeyboardSettingsChanged() {
         sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
+        refreshLiveKeyboardPreview()
+    }
+
+    private fun toggleLiveKeyboardPreview(screen: FrameLayout, anchor: View) {
+        livePreviewPanel?.let {
+            screen.removeView(it)
+            livePreviewPanel = null
+            return
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(12))
+            background = cardBackground(22, true)
+            elevation = dp(14).toFloat()
+        }
+        panel.addView(TextView(this).apply {
+            text = "معاينة MOZERA المباشرة"
+            setTextColor(textPrimary)
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        panel.addView(TextView(this).apply {
+            text = "غيّر الإعدادات وستظهر النتيجة هنا دون فتح لوحة المفاتيح الفعلية."
+            setTextColor(textSecondary)
+            textSize = 11f
+            setPadding(0, dp(3), 0, dp(7))
+        })
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(rows, fullWidth())
+        livePreviewPanel = panel
+        livePreviewRows = rows
+        screen.addView(panel, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { setMargins(dp(10), dp(8), dp(10), dp(78)) })
+        refreshLiveKeyboardPreview()
+    }
+
+    private fun refreshLiveKeyboardPreview() {
+        val rowsHost = livePreviewRows ?: return
+        rowsHost.removeAllViews()
+        val language = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
+        val keyHeight = (KeyboardPrefs.getKeyHeightDp(this) * 0.58f).toInt().coerceIn(27, 43)
+        val opacity = KeyboardPrefs.getGlassOpacity(this)
+        val tint = Color.argb((opacity * 1.65f).toInt().coerceIn(28, 165), 230, 226, 238)
+        if (KeyboardPrefs.isShowNumRow(this)) {
+            addPreviewKeyRow(rowsHost, (0..9).map { if (KeyboardPrefs.isArabicDigits(this)) "٠١٢٣٤٥٦٧٨٩"[it].toString() else it.toString() }, keyHeight, tint)
+        }
+        language.rows.forEachIndexed { index, row ->
+            addPreviewKeyRow(rowsHost, KeyboardLanguages.visualKeysForDisplay(language, index, row), keyHeight, tint)
+        }
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf("⌫", "?123", "🌐", "English", "↵").forEachIndexed { index, label ->
+            val weight = if (index == 3) 2.5f else 1f
+            val key = TextView(this).apply {
+                text = if (index == 3) language.name else label
+                gravity = Gravity.CENTER
+                textSize = if (index == 3) 9f else 12f
+                setTextColor(textPrimary)
+                background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 10, true)
+            }
+            bottom.addView(key, LinearLayout.LayoutParams(0, keyHeight, weight).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            })
+        }
+        rowsHost.addView(bottom)
+    }
+
+    private fun addPreviewKeyRow(parent: LinearLayout, keys: List<String>, height: Int, tint: Int) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        keys.forEach { label ->
+            val key = TextView(this).apply {
+                text = label
+                gravity = Gravity.CENTER
+                textSize = 11f
+                setTextColor(textPrimary)
+                background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 9, true)
+                elevation = dp(1).toFloat()
+            }
+            row.addView(key, LinearLayout.LayoutParams(0, height, 1f).apply {
+                setMargins(dp(1), dp(2), dp(1), dp(2))
+            })
+        }
+        parent.addView(row, fullWidth())
     }
 
     private fun launchClipboardImagePicker() {
@@ -515,7 +626,10 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
             minHeight = dp(48)
             setPadding(dp(2), dp(5), dp(2), dp(5))
-            setOnCheckedChangeListener { _, checked -> onChange(checked) }
+            setOnCheckedChangeListener { _, checked ->
+                onChange(checked)
+                notifyKeyboardSettingsChanged()
+            }
         }
     }
 
@@ -536,7 +650,10 @@ class MainActivity : AppCompatActivity() {
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                 refresh(progress)
-                if (fromUser) onChange(progress + min)
+                if (fromUser) {
+                    onChange(progress + min)
+                    notifyKeyboardSettingsChanged()
+                }
             }
             override fun onStartTrackingTouch(bar: SeekBar?) = Unit
             override fun onStopTrackingTouch(bar: SeekBar?) = Unit
