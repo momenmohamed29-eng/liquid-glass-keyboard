@@ -134,7 +134,7 @@ class MainActivity : AppCompatActivity() {
         addSlider(appearance, "ارتفاع المفاتيح", KeyboardPrefs.getKeyHeightDp(this), 42, 74, " dp") {
             KeyboardPrefs.setKeyHeightDp(this, it)
         }
-        addSlider(appearance, "شفافية طبقات الزجاج", KeyboardPrefs.getGlassOpacity(this), 0, 140, "") {
+        addSlider(appearance, "شفافية الزجاج في التطبيق ولوحة المفاتيح", KeyboardPrefs.getGlassOpacity(this), 0, 100, "%") {
             KeyboardPrefs.setGlassOpacity(this, it)
         }
         // Backdrop blur is intentionally disabled in the IME to protect the host
@@ -489,14 +489,14 @@ class MainActivity : AppCompatActivity() {
             background = LayerDrawable(arrayOf(
                 GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0x36FFFFFF, 0x1BFFFFFF, 0x0FFFFFFF)
+                    intArrayOf(glassColor(0x36FFFFFF), glassColor(0x1BFFFFFF), glassColor(0x0FFFFFFF))
                 ).apply {
                     cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), 0x88FFFFFF.toInt())
+                    setStroke(dp(1), glassColor(0x88FFFFFF.toInt()))
                 },
                 GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0x30FFFFFF, 0x08FFFFFF, 0x00FFFFFF)
+                    intArrayOf(glassColor(0x30FFFFFF), glassColor(0x08FFFFFF), glassColor(0x00FFFFFF))
                 ).apply { cornerRadius = dp(14).toFloat() }
             ))
             layoutParams = fullWidth().apply { bottomMargin = dp(8) }
@@ -673,24 +673,32 @@ class MainActivity : AppCompatActivity() {
         else -> action
     }
 
+    /** Shared transparency curve: 0% is denser glass, 100% is clearest glass. */
+    private fun glassColor(color: Int): Int {
+        val transparency = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 100)
+        val multiplier = 1.55f - (transparency / 100f)
+        val alpha = (Color.alpha(color) * multiplier).toInt().coerceIn(0, 255)
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
     private fun cardBackground(radius: Int, hero: Boolean): LayerDrawable {
         val corner = dp(radius).toFloat()
         val base = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            if (hero) intArrayOf(0x48FFFFFF, 0x26FFFFFF, 0x16FFFFFF)
-            else intArrayOf(0x32FFFFFF, 0x1CFFFFFF, 0x10FFFFFF)
+            if (hero) intArrayOf(glassColor(0x48FFFFFF), glassColor(0x26FFFFFF), glassColor(0x16FFFFFF))
+            else intArrayOf(glassColor(0x32FFFFFF), glassColor(0x1CFFFFFF), glassColor(0x10FFFFFF))
         ).apply {
             cornerRadius = corner
-            setStroke(dp(1), if (hero) 0xA6FFFFFF.toInt() else 0x70FFFFFF)
+            setStroke(dp(1), glassColor(if (hero) 0xA6FFFFFF.toInt() else 0x70FFFFFF))
         }
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x38FFFFFF, 0x12FFFFFF, 0x00FFFFFF)
+            intArrayOf(glassColor(0x38FFFFFF), glassColor(0x12FFFFFF), glassColor(0x00FFFFFF))
         ).apply { cornerRadius = corner }
         val innerRim = GradientDrawable().apply {
             cornerRadius = corner
             setColor(Color.TRANSPARENT)
-            setStroke(dp(1), 0x24FFFFFF)
+            setStroke(dp(1), glassColor(0x24FFFFFF))
         }
         return LayerDrawable(arrayOf(base, sheen, innerRim))
     }
