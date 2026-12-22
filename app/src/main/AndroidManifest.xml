@@ -20,10 +20,6 @@
         android:theme="@style/Theme.LiquidGlass">
 
         <activity
-            android:name=".VoiceInputActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".MainActivity"
             android:exported="true" />
 
