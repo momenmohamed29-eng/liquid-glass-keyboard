@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -93,13 +94,29 @@ class LiquidGlassImeService : InputMethodService() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
             setPadding(dp(6), dp(6), dp(6), dp(8))
-            setBackgroundColor((alpha shl 24) or 0x101826)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    Color.argb(235, 34, 51, 76),
+                    Color.argb(225, 13, 22, 38),
+                    Color.argb(245, 7, 12, 23)
+                )
+            ).apply {
+                cornerRadii = floatArrayOf(
+                    dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(),
+                    dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat()
+                )
+                setStroke(dp(1), 0x668EDCFF)
+            }
+            elevation = dp(8).toFloat()
         }
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(2), dp(4), dp(6))
+            setPadding(dp(8), dp(7), dp(8), dp(9))
+            background = glassPanelDrawable(dp(16), true)
+            elevation = dp(3).toFloat()
         }
 
         val langBtn = makeActionButton(if (isArabicLayout) "EN" else "عربي") {
@@ -292,8 +309,6 @@ class LiquidGlassImeService : InputMethodService() {
         makeGlassKey(text, true, onClick)
 
     private fun makeGlassKey(text: String, utility: Boolean, onClick: () -> Unit): TextView {
-        val normalFill = if (utility) 0x554B83D8 else 0x33FFFFFF
-        val pressedFill = if (utility) 0x8878AFFF.toInt() else 0x665D789A.toInt()
         return TextView(this).apply {
             this.text = text
             textSize = if (utility) 17f else 19f
@@ -303,31 +318,19 @@ class LiquidGlassImeService : InputMethodService() {
             minWidth = 0
             minHeight = 0
             setPadding(0, 0, 0, 0)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(if (utility) 13 else 11).toFloat()
-                setColor(normalFill)
-                setStroke(dp(1), if (utility) 0x667DB5FF else 0x44FFFFFF)
-            }
+            background = glassKeyDrawable(utility, false)
+            elevation = dp(if (utility) 3 else 2).toFloat()
             isClickable = true
             isFocusable = true
             setOnTouchListener { view, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
-                        view.background = GradientDrawable().apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = dp(if (utility) 13 else 11).toFloat()
-                            setColor(pressedFill)
-                            setStroke(dp(1), 0x99FFFFFF.toInt())
-                        }
+                        view.background = glassKeyDrawable(utility, true)
+                        view.elevation = dp(1).toFloat()
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        view.background = GradientDrawable().apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = dp(if (utility) 13 else 11).toFloat()
-                            setColor(normalFill)
-                            setStroke(dp(1), if (utility) 0x667DB5FF else 0x44FFFFFF)
-                        }
+                        view.background = glassKeyDrawable(utility, false)
+                        view.elevation = dp(if (utility) 3 else 2).toFloat()
                     }
                 }
                 false
@@ -339,6 +342,58 @@ class LiquidGlassImeService : InputMethodService() {
         }
     }
 
+    // Layered gradients create a glass-like body, a soft top reflection,
+    // and a fine luminous rim without pretending to provide live backdrop blur.
+    private fun glassKeyDrawable(utility: Boolean, pressed: Boolean): LayerDrawable {
+        val radius = dp(if (utility) 13 else 11).toFloat()
+        val baseColors = when {
+            pressed -> intArrayOf(0xCC8BCBFF.toInt(), 0x88618CCB.toInt(), 0x66516D9B)
+            utility -> intArrayOf(0x997CCBFF.toInt(), 0x66518FD0, 0x55446FA8)
+            else -> intArrayOf(0x77FFFFFF, 0x44D9EEFF, 0x226D8FB8)
+        }
+        val base = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, baseColors).apply {
+            cornerRadius = radius
+            setStroke(dp(1), if (pressed) 0xCCFFFFFF.toInt() else 0x668FD8FF)
+        }
+        val reflection = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                if (pressed) 0x66FFFFFF else 0x55FFFFFF,
+                0x18FFFFFF,
+                0x00FFFFFF
+            )
+        ).apply {
+            cornerRadius = radius
+        }
+        val rim = GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), if (utility) 0x668FCBFF else 0x448ECAEA)
+        }
+        return LayerDrawable(arrayOf(base, reflection, rim))
+    }
+
+    private fun glassPanelDrawable(radiusDp: Int, accent: Boolean): LayerDrawable {
+        val radius = dp(radiusDp).toFloat()
+        val base = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x665F9BCB, 0x44314D70, 0x33202F49)
+        ).apply {
+            cornerRadius = radius
+            setStroke(dp(1), if (accent) 0x778FD9FF else 0x448FD9FF)
+        }
+        val sheen = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x44FFFFFF, 0x10FFFFFF, 0x00FFFFFF)
+        ).apply { cornerRadius = radius }
+        val outline = GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), 0x338FE0FF)
+        }
+        return LayerDrawable(arrayOf(base, sheen, outline))
+    }
+
     private fun makeActionButton(text: String, onClick: () -> Unit): TextView =
         TextView(this).apply {
             this.text = text
@@ -348,12 +403,8 @@ class LiquidGlassImeService : InputMethodService() {
             includeFontPadding = false
             minWidth = 0
             setPadding(dp(8), dp(5), dp(8), dp(5))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(12).toFloat()
-                setColor(0x443B82F6)
-                setStroke(dp(1), 0x667DB5FF)
-            }
+            background = glassPanelDrawable(12, true)
+            elevation = dp(3).toFloat()
             setOnClickListener {
                 vibrateKey()
                 onClick()
