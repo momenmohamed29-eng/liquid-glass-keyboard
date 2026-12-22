@@ -295,7 +295,7 @@ class LiquidGlassImeService : InputMethodService() {
         val spaceBtn = makeKeyButton(spacebarContent) {
             currentInputConnection?.commitText(" ", 1)
         }.apply {
-            setTextSize(if (spacebarContent == "M") 19f else if (spacebarContent.isBlank()) 8f else 13f)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (spacebarContent == "M") 19f else if (spacebarContent.isBlank()) 8f else 13f)
             if (spacebarContent == "M") {
                 typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
                 letterSpacing = -0.06f
