@@ -1384,6 +1384,7 @@ class LiquidGlassImeService : InputMethodService() {
         val items = (prefs.getStringSet("items", emptySet()) ?: emptySet()).toMutableSet()
         items.add(selected)
         prefs.edit().putStringSet("items", items).apply()
+        ensureSnippetFolder(selected)
         showToolbarMessage("تم حفظ النص في الحافظة الذكية")
     }
 
@@ -1515,6 +1516,7 @@ class LiquidGlassImeService : InputMethodService() {
                         val saved = (savedPrefs.getStringSet("items", emptySet()) ?: emptySet()).toMutableSet()
                         saved.add(entry)
                         savedPrefs.edit().putStringSet("items", saved).apply()
+                        ensureSnippetFolder(entry)
                         showToolbarMessage("تم حفظ النص.")
                         true
                     }
@@ -1535,7 +1537,11 @@ class LiquidGlassImeService : InputMethodService() {
         val pinnedSnippets = snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet()
         val saved = (snippetPrefs.getStringSet("items", emptySet()) ?: emptySet())
             .sortedWith(compareByDescending<String> { it in pinnedSnippets }.thenBy { it })
-        panel.addView(sectionLabel("النصوص المحفوظة — اضغط للإدراج، مطولًا للحذف"))
+        panel.addView(sectionLabel("النصوص المحفوظة"))
+        panel.addView(makeClipboardActionButton("▤  إدارة المجلدات والتصنيفات") {
+            showClipboardFolderManager()
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+        panel.addView(sectionLabel("اضغط لإدراج النص، واستخدم أدواته لتعديله أو تصنيفه أو تثبيته"))
         if (saved.isEmpty()) {
             panel.addView(TextView(this).apply {
                 text = "لا توجد نصوص محفوظة حتى الآن."
@@ -1560,8 +1566,10 @@ class LiquidGlassImeService : InputMethodService() {
                         .toMutableSet().apply { remove(snippet) }
                     val remainingPinned = (snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet())
                         .toMutableSet().apply { remove(snippet) }
+                    val assignments = getSnippetFolderAssignments().toMutableMap().apply { remove(snippet) }
                     snippetPrefs.edit().putStringSet("items", remaining)
-                        .putStringSet("pinned", remainingPinned).apply()
+                        .putStringSet("pinned", remainingPinned)
+                        .putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(assignments)).apply()
                     setInputView(onCreateInputView())
                     true
                 }
@@ -1569,13 +1577,16 @@ class LiquidGlassImeService : InputMethodService() {
                 tile.addView(makeClipboardActionButton("✎") {
                     showEditSavedSnippetDialog(snippet)
                 }, LinearLayout.LayoutParams(dp(34), dp(38)).apply { leftMargin = dp(3) })
+                tile.addView(makeClipboardActionButton("▤") {
+                    showSnippetFolderDialog(snippet)
+                }, LinearLayout.LayoutParams(dp(34), dp(38)).apply { leftMargin = dp(3) })
                 tile.addView(makeClipboardActionButton(if (snippet in pinnedSnippets) "★" else "☆") {
                     val updated = (snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet()).toMutableSet()
                     if (!updated.add(snippet)) updated.remove(snippet)
                     snippetPrefs.edit().putStringSet("pinned", updated).apply()
                     setInputView(onCreateInputView())
                 }, LinearLayout.LayoutParams(dp(34), dp(38)).apply { leftMargin = dp(3) })
-                row.addView(tile, LinearLayout.LayoutParams(dp(214), dp(40)).apply {
+                row.addView(tile, LinearLayout.LayoutParams(dp(250), dp(40)).apply {
                     leftMargin = dp(3)
                     rightMargin = dp(3)
                 })
@@ -1673,6 +1684,99 @@ class LiquidGlassImeService : InputMethodService() {
         }
     }
 
+    private fun getSnippetFolderAssignments(): Map<String, String> {
+        val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+        return ClipboardFolderPolicy.decodeAssignments(
+            prefs.getStringSet("folder_assignments", emptySet()) ?: emptySet()
+        )
+    }
+
+    private fun ensureSnippetFolder(snippet: String) {
+        val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+        val folders = ClipboardFolderPolicy.sanitizeFolders(
+            prefs.getStringSet("folders", emptySet()) ?: emptySet()
+        )
+        val assignments = ClipboardFolderPolicy.assign(
+            getSnippetFolderAssignments(), snippet, ClipboardFolderPolicy.DEFAULT_FOLDER
+        )
+        prefs.edit().putStringSet("folders", folders)
+            .putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(assignments)).apply()
+    }
+
+    private fun showSnippetFolderDialog(snippet: String) {
+        val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+        val folders = ClipboardFolderPolicy.sanitizeFolders(
+            prefs.getStringSet("folders", emptySet()) ?: emptySet()
+        ).toList()
+        val assignments = getSnippetFolderAssignments()
+        val selected = folders.indexOf(ClipboardFolderPolicy.folderFor(assignments, snippet)).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("تصنيف النص المحفوظ")
+            .setSingleChoiceItems(folders.toTypedArray(), selected) { dialog, which ->
+                val updated = ClipboardFolderPolicy.assign(assignments, snippet, folders[which])
+                prefs.edit().putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(updated)).apply()
+                dialog.dismiss()
+                if (isInputViewShown) setInputView(onCreateInputView())
+            }
+            .setNeutralButton("＋ مجلد جديد") { _, _ -> showAddClipboardFolderDialog(snippet) }
+            .setNegativeButton("إغلاق", null).show()
+    }
+
+    private fun showAddClipboardFolderDialog(assignSnippet: String? = null) {
+        val editor = EditText(this).apply {
+            hint = "اسم المجلد"
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this).setTitle("إضافة مجلد للحافظة")
+            .setView(editor)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إضافة") { _, _ ->
+                val name = ClipboardFolderPolicy.normalizeFolder(editor.text?.toString().orEmpty())
+                if (name.isBlank()) {
+                    showToolbarMessage("اكتب اسمًا صالحًا للمجلد.")
+                    return@setPositiveButton
+                }
+                val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+                val folders = ClipboardFolderPolicy.sanitizeFolders(
+                    (prefs.getStringSet("folders", emptySet()) ?: emptySet()) + name
+                )
+                val assignments = if (assignSnippet != null) {
+                    ClipboardFolderPolicy.assign(getSnippetFolderAssignments(), assignSnippet, name)
+                } else getSnippetFolderAssignments()
+                prefs.edit().putStringSet("folders", folders)
+                    .putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(assignments)).apply()
+                if (isInputViewShown) setInputView(onCreateInputView())
+            }.show()
+    }
+
+    private fun showClipboardFolderManager() {
+        val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+        val folders = ClipboardFolderPolicy.sanitizeFolders(
+            prefs.getStringSet("folders", emptySet()) ?: emptySet()
+        ).toList()
+        AlertDialog.Builder(this).setTitle("مجلدات الحافظة")
+            .setItems(folders.toTypedArray()) { _, which ->
+                val folder = folders[which]
+                if (folder == ClipboardFolderPolicy.DEFAULT_FOLDER) {
+                    showToolbarMessage("مجلد عام أساسي ولا يمكن حذفه.")
+                } else {
+                    AlertDialog.Builder(this).setTitle(folder)
+                        .setMessage("حذف المجلد سينقل نصوصه إلى مجلد عام، دون حذف النصوص نفسها.")
+                        .setNegativeButton("إلغاء", null)
+                        .setPositiveButton("حذف المجلد") { _, _ ->
+                            val remaining = folders.toMutableSet().apply { remove(folder) }
+                            val assignments = getSnippetFolderAssignments().mapValues { (_, value) ->
+                                if (value == folder) ClipboardFolderPolicy.DEFAULT_FOLDER else value
+                            }
+                            prefs.edit().putStringSet("folders", remaining)
+                                .putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(assignments)).apply()
+                            if (isInputViewShown) setInputView(onCreateInputView())
+                        }.show()
+                }
+            }
+            .setNeutralButton("＋ إضافة مجلد") { _, _ -> showAddClipboardFolderDialog() }
+            .setNegativeButton("إغلاق", null).show()
+    }
+
     private fun showEditSavedSnippetDialog(original: String) {
         val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
         val editor = EditText(this).apply {
@@ -1709,8 +1813,12 @@ class LiquidGlassImeService : InputMethodService() {
                 val edited = SavedSnippetPolicy.edit(
                     currentItems, currentPinned, original, updatedText
                 )
+                val assignments = getSnippetFolderAssignments().toMutableMap()
+                val oldFolder = assignments.remove(original) ?: ClipboardFolderPolicy.DEFAULT_FOLDER
+                assignments[updatedText] = oldFolder
                 prefs.edit().putStringSet("items", edited.items)
-                    .putStringSet("pinned", edited.pinned).apply()
+                    .putStringSet("pinned", edited.pinned)
+                    .putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(assignments)).apply()
                 dialog.dismiss()
                 if (isInputViewShown) setInputView(onCreateInputView())
                 showToolbarMessage("تم تحديث النص المحفوظ.")
