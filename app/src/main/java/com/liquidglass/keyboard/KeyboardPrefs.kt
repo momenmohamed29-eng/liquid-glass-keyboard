@@ -10,6 +10,7 @@ object KeyboardPrefs {
     private const val KEY_SHOW_NUM_ROW = "show_num_row"
     private const val KEY_ARABIC_DIGITS = "arabic_digits"
     private const val KEY_HAPTIC = "haptic_enabled"
+    private const val KEY_LANGUAGE = "keyboard_language"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -42,8 +43,17 @@ object KeyboardPrefs {
         prefs(context).edit().putBoolean(KEY_SHOW_NUM_ROW, enabled).apply()
     }
 
-    fun isArabicDigits(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_ARABIC_DIGITS, true)
+    fun isArabicDigits(context: Context): Boolean = isArabicDigits(context, true)
+
+    fun isArabicDigits(context: Context, defaultValue: Boolean): Boolean =
+        prefs(context).getBoolean(KEY_ARABIC_DIGITS, defaultValue)
+
+    fun getLanguageId(context: Context): String =
+        prefs(context).getString(KEY_LANGUAGE, "ar-EG") ?: "ar-EG"
+
+    fun setLanguageId(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_LANGUAGE, id).apply()
+    }
 
     fun setArabicDigits(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ARABIC_DIGITS, enabled).apply()
