@@ -398,38 +398,38 @@ class MainActivity : AppCompatActivity() {
     private fun downloadTranslationModels(selectedCodes: List<String>) {
         val manager = RemoteModelManager.getInstance()
         val conditions = DownloadConditions.Builder().build()
-        val codes = selectedCodes.distinct().filter { it in translationModelCodes() }
+        val supportedCodes = translationModelCodes().toSet()
+        val codes = selectedCodes.distinct().filter { it in supportedCodes }
         if (codes.isEmpty()) {
             android.widget.Toast.makeText(this, "اختار لغة واحدة على الأقل.", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
         var finished = 0
         var failed = 0
+        fun finishOne(success: Boolean) {
+            if (success) finished++ else failed++
+            if (finished + failed == codes.size) {
+                val message = if (failed == 0) {
+                    "اكتمل تجهيز حزم اللغات المحددة: $finished جاهزة."
+                } else {
+                    "انتهى التنزيل: $finished نجحت، $failed تعذرت. افحص الإنترنت ثم أعد المحاولة."
+                }
+                android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         android.widget.Toast.makeText(
             this, "بدأ تنزيل ${codes.size} حزمة لغة محددة.",
             android.widget.Toast.LENGTH_LONG
         ).show()
         codes.forEach { code ->
-            val model = TranslateRemoteModel.Builder(code).build()
-            manager.download(model, conditions)
-                .addOnSuccessListener {
-                    finished++
-                    if (finished + failed == codes.size) {
-                        android.widget.Toast.makeText(
-                            this, "انتهى تجهيز اللغات: $finished نجحت، $failed تعذرت.",
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-                .addOnFailureListener {
-                    failed++
-                    if (finished + failed == codes.size) {
-                        android.widget.Toast.makeText(
-                            this, "انتهى التنزيل: $finished نجحت، $failed تعذرت. افحص الإنترنت.",
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
+            runCatching {
+                manager.download(TranslateRemoteModel.Builder(code).build(), conditions)
+            }.onSuccess { task ->
+                task.addOnSuccessListener { finishOne(true) }
+                    .addOnFailureListener { finishOne(false) }
+            }.onFailure {
+                finishOne(false)
+            }
         }
     }
 
@@ -441,13 +441,18 @@ class MainActivity : AppCompatActivity() {
         var remaining = codes.size
         codes.forEach { code ->
             val model = TranslateRemoteModel.Builder(code).build()
-            manager.isModelDownloaded(model)
-                .addOnSuccessListener { ready ->
-                    states[code] = ready
-                    remaining--
-                    if (remaining == 0) showTranslationModelStatus(codes, states)
-                }
-                .addOnFailureListener {
+            runCatching { manager.isModelDownloaded(model) }
+                .onSuccess { task ->
+                    task.addOnSuccessListener { ready ->
+                        states[code] = ready
+                        remaining--
+                        if (remaining == 0) showTranslationModelStatus(codes, states)
+                    }.addOnFailureListener {
+                        states[code] = false
+                        remaining--
+                        if (remaining == 0) showTranslationModelStatus(codes, states)
+                    }
+                }.onFailure {
                     states[code] = false
                     remaining--
                     if (remaining == 0) showTranslationModelStatus(codes, states)
