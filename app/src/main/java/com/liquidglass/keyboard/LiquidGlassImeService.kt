@@ -372,7 +372,7 @@ class LiquidGlassImeService : InputMethodService() {
                     key.uppercase()
                 } else key
                 rowLayout.addView(makeKeyButton(label) {
-                    currentInputConnection?.commitText(label, 1)
+                    commitKeyboardText(label)
                     if (isShiftActive && !isCapsLock && !currentLanguage.isArabic) {
                         isShiftActive = false
                         setInputView(onCreateInputView())
@@ -392,7 +392,7 @@ class LiquidGlassImeService : InputMethodService() {
                     rowLayout.addView(spacer(dp(5)))
                 }
                 val deleteKey = makeUtilityKey("⌫") {
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                    deleteKeyboardText()
                 }
                 deleteKey.setOnLongClickListener {
                     isDeleting = true
@@ -428,7 +428,7 @@ class LiquidGlassImeService : InputMethodService() {
         val fallbackSpaceLabel = if (currentLanguage.isArabic) "مسافة" else "Space"
         val spacebarContent = if (KeyboardPrefs.getSpacebarContent(this) == "hidden") "‹     ›" else "‹   $fallbackSpaceLabel   ›"
         val spaceBtn = makeKeyButton(spacebarContent) {
-            currentInputConnection?.commitText(" ", 1)
+            commitKeyboardText(" ")
         }.apply {
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
             contentDescription = "Space"
@@ -514,10 +514,10 @@ class LiquidGlassImeService : InputMethodService() {
             else switchPrimaryLanguage()
         }
         val commaButton = makeKeyButton("،") {
-            currentInputConnection?.commitText(if (currentLanguage.isArabic) "،" else ",", 1)
+            commitKeyboardText(if (currentLanguage.isArabic) "،" else ",")
         }.apply { contentDescription = "فاصلة"; textSize = 18f }
         val periodButton = makeKeyButton(".") {
-            currentInputConnection?.commitText(".", 1)
+            commitKeyboardText(".")
         }.apply { contentDescription = "نقطة"; textSize = 18f }
         bottomRow.addView(symbolsButton, LinearLayout.LayoutParams(dp(54), ViewGroup.LayoutParams.MATCH_PARENT))
         bottomRow.addView(emojiBtn, LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT))
@@ -1036,75 +1036,146 @@ class LiquidGlassImeService : InputMethodService() {
 
     private var activeTranslator: Translator? = null
 
+    private fun translationLanguageLabel(code: String): String {
+        if (code == "auto") return "تلقائي"
+        val locale = Locale.forLanguageTag(code)
+        val name = locale.getDisplayLanguage(Locale("ar")).ifBlank { code }
+        return "$name (${code})"
+    }
+
+    private fun showTranslationLanguagePicker(source: Boolean) {
+        val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().sorted()
+        val codes = if (source) listOf("auto") + supported else supported
+        val labels = codes.map { translationLanguageLabel(it) }.toTypedArray()
+        val current = if (source) translationSourceLanguage else translationTargetLanguage
+        val selected = codes.indexOf(current).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(if (source) "لغة النص الأصلي" else "لغة الترجمة")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                if (source) translationSourceLanguage = codes[which]
+                else translationTargetLanguage = codes[which]
+                translationResult = null
+                dialog.dismiss()
+                setInputView(onCreateInputView())
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
     private fun translateInKeyboard(source: String) {
         if (isSensitiveEditor()) {
             showToolbarMessage("لا يمكن ترجمة محتوى حقل حساس.")
             return
         }
-        val connectionAtRequest = currentInputConnection ?: return
-        // Detect the dominant written language instead of treating one Arabic
-        // character inside an English sentence as an Arabic source.
-        val arabicLetters = source.count {
-            Character.isLetter(it) && Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC
-        }
-        val latinLetters = source.count {
-            Character.isLetter(it) && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN
-        }
-        val sourceIsArabic = when {
-            arabicLetters > latinLetters -> true
-            latinLetters > arabicLetters -> false
-            else -> currentLanguage.isArabic
-        }
-        val sourceLanguage = if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ARABIC else com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
-        val configuredTarget = KeyboardPrefs.getTranslationTarget(this)
-        val targetLanguage = when (configuredTarget) {
-            "ar" -> com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
-            "en" -> com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
-            else -> if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
-                else com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
-        }
-        if (sourceLanguage == targetLanguage) {
-            showToolbarMessage("النص بالفعل باللغة المستهدفة. غيّر اتجاه الترجمة من الإعدادات.")
-            return
-        }
-        activeTranslator?.close()
-        val translator = Translation.getClient(
-            TranslatorOptions.Builder()
-                .setSourceLanguage(sourceLanguage)
-                .setTargetLanguage(targetLanguage)
-                .build()
-        )
-        activeTranslator = translator
-        showToolbarMessage("جارٍ تنزيل نموذج الترجمة أو التحقق منه…")
-        translator.downloadModelIfNeeded()
-            .addOnSuccessListener downloadSuccess@{
-                if (activeTranslator !== translator ||
-                    currentInputConnection !== connectionAtRequest ||
-                    !KeyboardPrefs.isTranslationEnabled(this)
-                ) {
-                    translator.close()
-                    return@downloadSuccess
+        val connectionAtRequest = translationInputConnection ?: currentInputConnection ?: return
+        val requestedSource = translationSourceLanguage
+        val requestedTarget = translationTargetLanguage
+        fun translateWith(sourceCode: String) {
+            if (currentInputConnection !== connectionAtRequest ||
+                !KeyboardPrefs.isTranslationEnabled(this)
+            ) return
+            if (sourceCode == requestedTarget) {
+                showToolbarMessage("لغة المصدر والهدف متطابقتان. غيّر إحدى اللغتين.")
+                return
+            }
+            activeTranslator?.close()
+            val translator = Translation.getClient(
+                TranslatorOptions.Builder()
+                    .setSourceLanguage(sourceCode)
+                    .setTargetLanguage(requestedTarget)
+                    .build()
+            )
+            activeTranslator = translator
+            showToolbarMessage("جارٍ تجهيز الترجمة…")
+            translator.downloadModelIfNeeded()
+                .addOnSuccessListener downloadSuccess@{
+                    if (activeTranslator !== translator ||
+                        currentInputConnection !== connectionAtRequest ||
+                        !KeyboardPrefs.isTranslationEnabled(this)
+                    ) {
+                        translator.close()
+                        return@downloadSuccess
+                    }
+                    translator.translate(source)
+                        .addOnSuccessListener translateSuccess@{ translated ->
+                            if (activeTranslator !== translator ||
+                                currentInputConnection !== connectionAtRequest ||
+                                !KeyboardPrefs.isTranslationEnabled(this)
+                            ) return@translateSuccess
+                            translationResult = translated
+                            insertTranslationResult(translated)
+                        }
+                        .addOnFailureListener translateFailure@{ error ->
+                            if (activeTranslator !== translator) return@translateFailure
+                            showToolbarMessage("تعذرت الترجمة: " + (error.localizedMessage ?: "خطأ غير معروف"))
+                        }
                 }
-                translator.translate(source)
-                    .addOnSuccessListener translateSuccess@{ translated ->
-                        if (activeTranslator !== translator ||
-                            currentInputConnection !== connectionAtRequest ||
-                            !KeyboardPrefs.isTranslationEnabled(this)
-                        ) return@translateSuccess
-                        translationResult = translated
-                        isQuickSettingsVisible = false
-                        isTranslationPanelVisible = true
-                        setInputView(onCreateInputView())
+                .addOnFailureListener downloadFailure@{ error ->
+                    if (activeTranslator !== translator) return@downloadFailure
+                    showToolbarMessage("تعذر تجهيز نموذج اللغة: " + (error.localizedMessage ?: "تحقق من الاتصال"))
+                }
+        }
+
+        if (requestedSource != "auto") {
+            translateWith(requestedSource)
+        } else {
+            showToolbarMessage("جارٍ اكتشاف لغة النص…")
+            val identifier = LanguageIdentification.getClient()
+            identifier.identifyLanguage(source)
+                .addOnSuccessListener { detected ->
+                    identifier.close()
+                    if (detected == "und") {
+                        showToolbarMessage("لم أستطع تحديد اللغة بدقة. اختر لغة المصدر يدويًا.")
+                    } else if (detected !in com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()) {
+                        showToolbarMessage("اللغة المكتشفة غير مدعومة حاليًا في الترجمة.")
+                    } else {
+                        translateWith(detected)
                     }
-                    .addOnFailureListener translateFailure@{ error ->
-                        if (activeTranslator !== translator) return@translateFailure
-                        showToolbarMessage("فشلت الترجمة: " + (error.localizedMessage ?: "خطأ غير معروف"))
-                    }
+                }
+                .addOnFailureListener { error ->
+                    identifier.close()
+                    showToolbarMessage("فشل اكتشاف اللغة: " + (error.localizedMessage ?: "خطأ غير معروف"))
+                }
+        }
+    }
+
+    private fun commitKeyboardText(value: String) {
+        if (isTranslationPanelVisible) {
+            val field = translationInputField
+            if (field != null) {
+                val start = field.selectionStart.coerceAtLeast(0)
+                val end = field.selectionEnd.coerceAtLeast(0)
+                val editable = field.text
+                editable.replace(minOf(start, end), maxOf(start, end), value)
+                field.setSelection(minOf(start, end) + value.length)
+                translationDraft = editable.toString()
+                translationResult = null
+                return
             }
-            .addOnFailureListener downloadFailure@{ error ->
-                if (activeTranslator !== translator) return@downloadFailure
-                showToolbarMessage("فشل تنزيل نموذج الترجمة: " + (error.localizedMessage ?: "تحقق من الإنترنت ومساحة التخزين"))
+        }
+        currentInputConnection?.commitText(value, 1)
+    }
+
+    private fun deleteKeyboardText() {
+        if (isTranslationPanelVisible) {
+            val field = translationInputField
+            if (field != null) {
+                val start = field.selectionStart.coerceAtLeast(0)
+                val end = field.selectionEnd.coerceAtLeast(0)
+                val editable = field.text
+                if (start != end) {
+                    editable.delete(minOf(start, end), maxOf(start, end))
+                    field.setSelection(minOf(start, end))
+                } else if (start > 0) {
+                    editable.delete(start - 1, start)
+                    field.setSelection(start - 1)
+                }
+                translationDraft = editable.toString()
+                translationResult = null
+                return
             }
+        }
+        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
     }
 
     private fun saveSelectedSnippet() {
