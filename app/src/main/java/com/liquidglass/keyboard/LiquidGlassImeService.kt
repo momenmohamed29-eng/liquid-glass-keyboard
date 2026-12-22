@@ -477,7 +477,7 @@ class LiquidGlassImeService : InputMethodService() {
                 mark.alpha = 0.78f
                 mark.scaleX = 1f
                 mark.scaleY = 1f
-                mark.clearShadowLayer()
+                mark.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
             }
         }.start()
     }
