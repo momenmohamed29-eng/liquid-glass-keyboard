@@ -1916,7 +1916,7 @@ class LiquidGlassImeService : InputMethodService() {
             intArrayOf(glassColor(0x48FFFFFF), glassColor(0x30FFFFFF), glassColor(0x20FFFFFF))
         ).apply {
             cornerRadii = radii
-            setStroke(dp(1), glassColor(0x88FFFFFF))
+            setStroke(dp(1), glassColor(0x88FFFFFF.toInt()))
         }
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
