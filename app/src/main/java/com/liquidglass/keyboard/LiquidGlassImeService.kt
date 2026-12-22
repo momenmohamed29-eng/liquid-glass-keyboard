@@ -380,9 +380,17 @@ class LiquidGlassImeService : InputMethodService() {
     // Layered gradients create a glass-like body, a soft top reflection,
     // and a fine luminous rim without pretending to provide live backdrop blur.
     private fun glassKeyDrawable(utility: Boolean, pressed: Boolean): LayerDrawable {
-        val radius = dp(if (utility) 13 else 11).toFloat()
+        val style = KeyboardPrefs.getKeyboardStyle(this)
+        val radiusDp = when (style) {
+            "ios" -> if (utility) 16 else 14
+            "samsung" -> if (utility) 10 else 8
+            else -> if (utility) 13 else 11
+        }
+        val radius = dp(radiusDp).toFloat()
         val baseColors = when {
             pressed -> intArrayOf(0xCC8BCBFF.toInt(), 0x88618CCB.toInt(), 0x66516D9B)
+            utility && style == "samsung" -> intArrayOf(0xAA78B7F8.toInt(), 0x88629CE0.toInt(), 0x66517DBB)
+            utility && style == "ios" -> intArrayOf(0x887A91A8.toInt(), 0x665E7188, 0x55495D76)
             utility -> intArrayOf(0x997CCBFF.toInt(), 0x66518FD0, 0x55446FA8)
             else -> intArrayOf(0x77FFFFFF, 0x44D9EEFF, 0x226D8FB8)
         }
