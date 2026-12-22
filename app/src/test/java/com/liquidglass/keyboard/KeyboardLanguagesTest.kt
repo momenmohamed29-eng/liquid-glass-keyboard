@@ -6,33 +6,30 @@ import org.junit.Test
 class KeyboardLanguagesTest {
 
     @Test
-    fun arabicFirstRowPlacesJeemAtRightAndDadAtLeft() {
+    fun arabicFirstRowMatchesAgreedPhysicalLeftToRightOrder() {
         val arabic = KeyboardLanguages.find("ar-EG")
-        val physicalLeftToRight = KeyboardLanguages.visualKeysForDisplay(
-            arabic, 0, arabic.rows[0]
+        assertEquals(
+            listOf("ج", "ح", "خ", "ه", "ع", "غ", "ف", "ق", "ث", "ص", "ض"),
+            KeyboardLanguages.visualKeysForDisplay(arabic, 0, arabic.rows[0])
         )
-
-        assertEquals(listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"), physicalLeftToRight)
     }
 
     @Test
-    fun arabicSecondRowPlacesTaaAtRightAndSheenAtLeft() {
+    fun arabicSecondRowMatchesAgreedPhysicalLeftToRightOrder() {
         val arabic = KeyboardLanguages.find("ar-EG")
-        val physicalLeftToRight = KeyboardLanguages.visualKeysForDisplay(
-            arabic, 1, arabic.rows[1]
+        assertEquals(
+            listOf("ط", "ك", "م", "ن", "ت", "ا", "ل", "ب", "ي", "س", "ش"),
+            KeyboardLanguages.visualKeysForDisplay(arabic, 1, arabic.rows[1])
         )
-
-        assertEquals(listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"), physicalLeftToRight)
     }
 
     @Test
-    fun arabicThirdRowPlacesDhalAtRightAndDalAtLeft() {
+    fun arabicThirdRowMatchesAgreedPhysicalLeftToRightOrder() {
         val arabic = KeyboardLanguages.find("ar-EG")
-        val physicalLeftToRight = KeyboardLanguages.visualKeysForDisplay(
-            arabic, 2, arabic.rows[2]
+        assertEquals(
+            listOf("ذ", "ء", "ؤ", "ر", "ى", "ة", "و", "ز", "ظ", "د"),
+            KeyboardLanguages.visualKeysForDisplay(arabic, 2, arabic.rows[2])
         )
-
-        assertEquals(listOf("د", "ظ", "ز", "و", "ة", "ى", "ر", "ؤ", "ء", "ذ"), physicalLeftToRight)
     }
 
     @Test
