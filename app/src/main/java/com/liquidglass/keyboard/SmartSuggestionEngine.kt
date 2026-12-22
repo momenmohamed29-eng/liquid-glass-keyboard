@@ -71,6 +71,48 @@ object SmartSuggestionEngine {
         "see you" to listOf("See you soon", "See you tomorrow", "Talk to you later")
     )
 
+    private val arabicEmoji = mapOf(
+        "بحب" to listOf("❤️", "🥰", "😍"),
+        "حب" to listOf("❤️", "💕", "😍"),
+        "شكرا" to listOf("🙏", "❤️", "🌹"),
+        "فرح" to listOf("😊", "🥳", "🎉"),
+        "ضحك" to listOf("😂", "🤣", "😆"),
+        "حزين" to listOf("😔", "🥺", "💔"),
+        "مبروك" to listOf("🎉", "🥳", "👏"),
+        "نار" to listOf("🔥", "❤️‍🔥", "💯")
+    )
+    private val englishEmoji = mapOf(
+        "love" to listOf("❤️", "🥰", "😍"),
+        "happy" to listOf("😊", "😄", "🥳"),
+        "sad" to listOf("😔", "🥺", "💔"),
+        "laugh" to listOf("😂", "🤣", "😆"),
+        "thanks" to listOf("🙏", "❤️", "😊"),
+        "fire" to listOf("🔥", "❤️‍🔥", "💯"),
+        "congrats" to listOf("🎉", "🥳", "👏"),
+        "cool" to listOf("😎", "🔥", "👌")
+    )
+
+    private fun emojiSuggestions(prefix: String, isArabic: Boolean): List<KeyboardSuggestion> {
+        if (prefix.length < 2) return emptyList()
+        val source = if (isArabic) arabicEmoji else englishEmoji
+        return source.entries.asSequence()
+            .filter { (word, _) -> KeyboardTextNormalizer.normalize(word).startsWith(KeyboardTextNormalizer.normalize(prefix)) }
+            .flatMap { it.value.asSequence() }
+            .distinct()
+            .take(3)
+            .map { KeyboardSuggestion(it, 0) }
+            .toList()
+    }
+
+    private fun mergeEmoji(
+        words: List<KeyboardSuggestion>,
+        prefix: String,
+        isArabic: Boolean
+    ): List<KeyboardSuggestion> =
+        (words + emojiSuggestions(prefix, isArabic))
+            .distinctBy { it.text }
+            .take(3)
+
     private val arabicCompletions = listOf(
         "الحمد لله", "إن شاء الله", "ربنا يكرمك", "بإذن الله", "عامل إيه", "أخبارك إيه",
         "من فضلك", "لو سمحت", "على فكرة", "في أقرب وقت", "أنا معاك", "تحت أمرك"
@@ -171,12 +213,12 @@ object SmartSuggestionEngine {
         val suffix = Regex("[\\p{L}]+(?:\\s+[\\p{L}]+)?$").find(trimmed)?.value ?: lastWord
         val phraseDictionary = if (isArabic) arabicPhrases else englishPhrases
         phraseDictionary[KeyboardTextNormalizer.normalize(suffix)]?.let { phrases ->
-            return phrases.take(3).map { KeyboardSuggestion(it, suffix.length) }
+            return mergeEmoji(phrases.map { KeyboardSuggestion(it, suffix.length) }, lastWord, isArabic)
         }
 
         val dictionary = if (isArabic) arabic else english
         dictionary[normalizedLastWord]?.let { matches ->
-            return matches.take(3).map { KeyboardSuggestion(it, lastWord.length) }
+            return mergeEmoji(matches.map { KeyboardSuggestion(it, lastWord.length) }, lastWord, isArabic)
         }
 
         // Candidate sources are not trusted to have pre-filtered their output.
@@ -192,6 +234,7 @@ object SmartSuggestionEngine {
             .take(3)
             .map { KeyboardSuggestion(it, lastWord.length) }
             .toList()
+            .let { mergeEmoji(it, lastWord, isArabic) }
     }
 
 }
