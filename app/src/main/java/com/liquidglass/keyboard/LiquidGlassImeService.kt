@@ -955,6 +955,17 @@ class LiquidGlassImeService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
         }
         translationStatusLabel = statusLabel
+        statusLabel.setOnClickListener {
+            val text = translationDraft
+            if (text.isNotBlank()) {
+                translationErrorNotified = false
+                statusLabel.text = "إعادة المحاولة"
+                statusLabel.setTextColor(0xFFFFD166.toInt())
+                val source = resolveTranslationSource(text)
+                liveTranslationController?.retry(text, source, translationTargetLanguage)
+                    ?: requestLiveTranslation(text)
+            }
+        }
         languageRow.addView(statusLabel, LinearLayout.LayoutParams(dp(62), dp(32)))
         languageRow.addView(languageButton("×") {
             finishLiveTranslation()
@@ -1051,8 +1062,9 @@ class LiquidGlassImeService : InputMethodService() {
                         contentDescription = "تعذر تنفيذ الترجمة"
                     }
                     translationStatusLabel?.apply {
-                        text = "تعذر التحميل"
+                        text = "إعادة المحاولة"
                         visibility = View.VISIBLE
+                        isClickable = true
                     }
                     if (!translationErrorNotified) {
                         translationErrorNotified = true
@@ -1072,28 +1084,31 @@ class LiquidGlassImeService : InputMethodService() {
                     translationStatusLabel?.apply {
                         text = if (state == "downloading") "تجهيز اللغة" else ""
                         visibility = if (state == "downloading") View.VISIBLE else View.GONE
+                        isClickable = false
                         setTextColor(0xFFFFD166.toInt())
                     }
                 }
             }
         ).also { liveTranslationController = it }
-        val effectiveSource = if (translationSourceLanguage == "auto") {
-            val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()
-            when {
-                source.any { it in '\u0600'..'\u06FF' } -> {
-                    currentLanguage.localeTag.substringBefore('-')
-                        .takeIf { it in setOf("ar", "fa", "ur") && it in supported } ?: "ar"
-                }
-                source.any { it in '\u0400'..'\u04FF' } -> {
-                    currentLanguage.localeTag.substringBefore('-')
-                        .takeIf { it in setOf("ru", "uk") && it in supported } ?: "ru"
-                }
-                source.any { it in '\u0900'..'\u097F' } -> "hi"
-                else -> currentLanguage.localeTag.substringBefore('-')
-                    .takeIf { it in supported } ?: "en"
+        controller.request(source, resolveTranslationSource(source), translationTargetLanguage)
+    }
+
+    private fun resolveTranslationSource(source: String): String {
+        if (translationSourceLanguage != "auto") return translationSourceLanguage
+        val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()
+        return when {
+            source.any { it in '\\u0600'..'\\u06FF' } -> {
+                currentLanguage.localeTag.substringBefore('-')
+                    .takeIf { it in setOf("ar", "fa", "ur") && it in supported } ?: "ar"
             }
-        } else translationSourceLanguage
-        controller.request(source, effectiveSource, translationTargetLanguage)
+            source.any { it in '\\u0400'..'\\u04FF' } -> {
+                currentLanguage.localeTag.substringBefore('-')
+                    .takeIf { it in setOf("ru", "uk") && it in supported } ?: "ru"
+            }
+            source.any { it in '\\u0900'..'\\u097F' } -> "hi"
+            else -> currentLanguage.localeTag.substringBefore('-')
+                .takeIf { it in supported } ?: "en"
+        }
     }
 
     private fun clearLiveComposition() {
