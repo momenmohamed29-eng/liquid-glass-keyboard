@@ -141,9 +141,11 @@ class LiquidGlassImeService : InputMethodService() {
             window?.window?.apply {
                 setBackgroundDrawable(ColorDrawable(0x330D0E10))
                 setBackgroundBlurRadius(dp(KeyboardPrefs.getGlassBlur(this@LiquidGlassImeService).coerceIn(0, 80)))
-                setBlurBehindRadius(dp(42))
                 addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND or android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                attributes = attributes.apply { dimAmount = 0.12f }
+                attributes = attributes.apply {
+                    setBlurBehindRadius(dp(42))
+                    dimAmount = 0.12f
+                }
             }
         }
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
@@ -1107,9 +1109,9 @@ class LiquidGlassImeService : InputMethodService() {
         val reflection = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                if (pressed) 0x66FFFFFF else 0x55FFFFFF,
-                0x18FFFFFF,
-                0x00FFFFFF
+                if (pressed) 0x66FFFFFF.toInt() else 0x55FFFFFF.toInt(),
+                0x18FFFFFF.toInt(),
+                0x00FFFFFF.toInt()
             )
         ).apply {
             cornerRadius = radius
