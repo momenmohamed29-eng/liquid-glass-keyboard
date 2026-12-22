@@ -1701,13 +1701,13 @@ class LiquidGlassImeService : InputMethodService() {
                     editor.error = "النص لا يمكن أن يكون فارغًا"
                     return@setOnClickListener
                 }
-                val items = (prefs.getStringSet("items", emptySet()) ?: emptySet()).toMutableSet()
-                val pinned = (prefs.getStringSet("pinned", emptySet()) ?: emptySet()).toMutableSet()
-                items.remove(original)
-                items.add(updatedText)
-                val wasPinned = pinned.remove(original)
-                if (wasPinned) pinned.add(updatedText)
-                prefs.edit().putStringSet("items", items).putStringSet("pinned", pinned).apply()
+                val currentItems = prefs.getStringSet("items", emptySet()) ?: emptySet()
+                val currentPinned = prefs.getStringSet("pinned", emptySet()) ?: emptySet()
+                val edited = SavedSnippetPolicy.edit(
+                    currentItems, currentPinned, original, updatedText
+                )
+                prefs.edit().putStringSet("items", edited.items)
+                    .putStringSet("pinned", edited.pinned).apply()
                 dialog.dismiss()
                 if (isInputViewShown) setInputView(onCreateInputView())
                 showToolbarMessage("تم تحديث النص المحفوظ.")
