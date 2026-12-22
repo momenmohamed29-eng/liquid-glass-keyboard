@@ -80,6 +80,15 @@ class SmartSuggestionEngineTest {
     }
 
     @Test
+    fun suggestionsStartAfterTheFirstTypedLetter() {
+        val suggestions = SmartSuggestionEngine.suggest(
+            "k", false, SmartSuggestionEngine.offlineWords(false)
+        )
+        assertTrue(suggestions.any { it.text == "keyboard" })
+        assertEquals(1, suggestions.first().replaceLength)
+    }
+
+    @Test
     fun dictionaryCandidatesAreFilteredByTheTypedPrefix() {
         val suggestions = SmartSuggestionEngine.suggest(
             "app", false, listOf("apple", "banana", "application")
