@@ -42,6 +42,9 @@ import android.widget.TextView
 import android.widget.HorizontalScrollView
 import android.widget.GridLayout
 import android.widget.ImageView
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import android.widget.ScrollView
 import android.text.InputType
 
@@ -947,9 +950,15 @@ class LiquidGlassImeService : InputMethodService() {
                 textSize = 12f
                 setPadding(dp(4), dp(10), dp(4), dp(5))
             })
-            val imageUris = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+            val imageFiles = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
                 .getStringSet("images", emptySet())?.toList().orEmpty()
-            if (imageUris.isEmpty()) {
+            panel.addView(makeActionButton("＋ استيراد صورة من الحافظة الحالية") {
+                val clipUri = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+                    .primaryClip?.getItemAt(0)?.uri
+                if (clipUri == null) showToolbarMessage("انسخ صورة أولاً، أو اختر صورة من الجهاز.")
+                else if (saveClipboardImage(clipUri)) setInputView(onCreateInputView())
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
+            if (imageFiles.isEmpty()) {
                 panel.addView(makeActionButton("＋ إضافة صورة من الجهاز") {
                     startActivity(Intent(this, MainActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -961,20 +970,22 @@ class LiquidGlassImeService : InputMethodService() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                imageUris.take(10).forEach { value ->
-                    val uri = Uri.parse(value)
+                imageFiles.take(10).forEach { value ->
+                    val imageFile = File(File(filesDir, "clipboard-images"), value)
+                    val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
                     val preview = ImageView(this).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         setImageURI(uri)
                         contentDescription = "صورة محفوظة في الحافظة الذكية"
                         background = glassKeyDrawable(false, false)
                         setPadding(dp(3), dp(3), dp(3), dp(3))
-                        setOnClickListener { insertClipboardImage(uri) }
+                        setOnClickListener { insertClipboardImage(value) }
                         setOnLongClickListener {
                             val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
                             val remaining = (prefs.getStringSet("images", emptySet()) ?: emptySet())
                                 .toMutableSet().apply { remove(value) }
                             prefs.edit().putStringSet("images", remaining).apply()
+                            imageFile.delete()
                             setInputView(onCreateInputView())
                             true
                         }
@@ -999,9 +1010,41 @@ class LiquidGlassImeService : InputMethodService() {
         return panel
     }
 
-    private fun insertClipboardImage(uri: Uri) {
+    private fun saveClipboardImage(source: Uri): Boolean {
+        return try {
+            val mimeType = contentResolver.getType(source) ?: "image/jpeg"
+            val extension = when (mimeType.substringAfter('/').lowercase()) {
+                "jpeg", "jpg" -> ".jpg"
+                "png" -> ".png"
+                "webp" -> ".webp"
+                "gif" -> ".gif"
+                else -> ".img"
+            }
+            val directory = File(filesDir, "clipboard-images").apply { mkdirs() }
+            val file = File(directory, "mozera_${System.currentTimeMillis()}$extension")
+            contentResolver.openInputStream(source)?.use { input ->
+                FileOutputStream(file).use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("تعذر قراءة الصورة المنسوخة")
+            val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+            val images = (prefs.getStringSet("images", emptySet()) ?: emptySet()).toMutableSet()
+            images.add(file.name)
+            prefs.edit().putStringSet("images", images).apply()
+            showToolbarMessage("تم استيراد الصورة إلى الحافظة الذكية")
+            true
+        } catch (error: Exception) {
+            showToolbarMessage("تعذر استيراد الصورة: " + (error.localizedMessage ?: "تحقق من صلاحية الوصول"))
+            false
+        }
+    }
+
+    private fun insertClipboardImage(fileName: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
             showToolbarMessage("إدراج الصور يحتاج Android 7.1 أو أحدث.")
+            return
+        }
+        val imageFile = File(File(filesDir, "clipboard-images"), fileName)
+        if (!imageFile.exists()) {
+            showToolbarMessage("ملف الصورة لم يعد موجودًا. أعد إضافته إلى الحافظة.")
             return
         }
         val supported = currentInputEditorInfo?.contentMimeTypes?.any {
@@ -1012,7 +1055,14 @@ class LiquidGlassImeService : InputMethodService() {
             return
         }
         try {
-            val mimeType = contentResolver.getType(uri) ?: "image/*"
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
+            val mimeType = when (imageFile.extension.lowercase()) {
+                "png" -> "image/png"
+                "webp" -> "image/webp"
+                "gif" -> "image/gif"
+                "jpg", "jpeg" -> "image/jpeg"
+                else -> "image/*"
+            }
             val description = ClipDescription("MOZERA clipboard image", arrayOf(mimeType))
             val content = InputContentInfo(uri, description, null)
             val accepted = currentInputConnection?.commitContent(
