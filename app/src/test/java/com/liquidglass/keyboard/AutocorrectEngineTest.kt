@@ -22,6 +22,12 @@ class AutocorrectEngineTest {
     }
 
     @Test
+    fun correctsCommonAllahMisspellingWithoutChangingTheCorrectWord() {
+        assertEquals("الله", AutocorrectEngine.correction("اللة", listOf("الله"), true))
+        assertNull(AutocorrectEngine.correction("الله", listOf("الله"), true))
+    }
+
+    @Test
     fun normalizesKnownArabicHamzaForms() {
         assertEquals("أحمد", ArabicHamzaNormalizer.normalizeWord("احمد"))
         assertEquals("إبراهيم", ArabicHamzaNormalizer.normalizeWord("ابراهيم"))
