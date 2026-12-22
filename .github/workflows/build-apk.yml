@@ -2,7 +2,7 @@ name: Build Debug APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev/keyboard-foundation ]
   workflow_dispatch:
 
 jobs:
