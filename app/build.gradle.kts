@@ -71,11 +71,13 @@ val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
         val sources = listOf(
             "ar_words.txt" to listOf(
                 "https://raw.githubusercontent.com/wasi-master/wmkeyboard-data/master/data/ar/ar_full.txt.gz",
-                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt"
+                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt",
+                "https://cdn.jsdelivr.net/gh/hermitdave/FrequencyWords@master/content/2018/ar/ar_50k.txt"
             ),
             "en_words.txt" to listOf(
                 "https://raw.githubusercontent.com/wasi-master/wmkeyboard-data/master/data/en/en_full.txt.gz",
-                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt"
+                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt",
+                "https://cdn.jsdelivr.net/gh/hermitdave/FrequencyWords@master/content/2018/en/en_50k.txt"
             )
         )
         sources.forEach { (outputName, sourceUrls) ->
@@ -89,6 +91,7 @@ val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
                     for (attempt in 1..2) {
                         try {
                             temporaryFile.delete()
+                            var wordCount = 0
                             URL(sourceUrl).openConnection().apply {
                                 connectTimeout = 20_000
                                 readTimeout = 90_000
@@ -97,17 +100,24 @@ val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
                                 decoded.bufferedReader(Charsets.UTF_8).useLines { lines ->
                                     temporaryFile.bufferedWriter(Charsets.UTF_8).use { writer ->
                                         lines.take(50_000).forEach { line ->
-                                            val word = line.substringBefore(' ').trim()
+                                            val word = line.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
                                             if (word.isNotEmpty() && word.any { it.isLetter() }) {
                                                 writer.append(word)
                                                 writer.newLine()
+                                                wordCount += 1
                                             }
                                         }
                                     }
                                 }
                             }
-                            downloaded = temporaryFile.exists() && temporaryFile.length() > 0L
-                            if (downloaded) break
+                            downloaded = wordCount >= 1_000 && temporaryFile.exists() && temporaryFile.length() > 0L
+                            if (downloaded) {
+                                logger.lifecycle("MOZERA dictionary $outputName: packaged $wordCount words from $sourceUrl")
+                                break
+                            } else {
+                                lastFailure = IllegalStateException("Source contained only $wordCount usable words")
+                                temporaryFile.delete()
+                            }
                         } catch (failure: Exception) {
                             lastFailure = failure
                             temporaryFile.delete()
