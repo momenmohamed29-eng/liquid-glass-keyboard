@@ -1137,7 +1137,6 @@ class LiquidGlassImeService : InputMethodService() {
                 translationTargetLanguage = if (savedTarget == "auto") {
                     if (currentLanguage.isArabic) "en" else "ar"
                 } else savedTarget
-                translationResult = null
                 translationErrorNotified = false
                 isQuickSettingsVisible = false
                 isClipboardPanelVisible = false
@@ -1314,7 +1313,6 @@ class LiquidGlassImeService : InputMethodService() {
                 editable.replace(minOf(start, end), maxOf(start, end), value)
                 field.setSelection(minOf(start, end) + value.length)
                 translationDraft = editable.toString()
-                translationResult = null
                 return
             }
         }
@@ -1349,7 +1347,6 @@ class LiquidGlassImeService : InputMethodService() {
                     field.setSelection(start - 1)
                 }
                 translationDraft = editable.toString()
-                translationResult = null
                 return
             }
         }
