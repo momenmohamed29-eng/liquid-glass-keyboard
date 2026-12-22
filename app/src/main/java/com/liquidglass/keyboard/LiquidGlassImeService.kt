@@ -409,10 +409,10 @@ class LiquidGlassImeService : InputMethodService() {
             }
         }
         val enterLabel = when (currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
-            EditorInfo.IME_ACTION_SEARCH -> "بحث"
-            EditorInfo.IME_ACTION_SEND -> "إرسال"
-            EditorInfo.IME_ACTION_GO -> "ذهاب"
-            EditorInfo.IME_ACTION_NEXT -> "التالي"
+            EditorInfo.IME_ACTION_SEARCH -> "⌕"
+            EditorInfo.IME_ACTION_SEND -> "➤"
+            EditorInfo.IME_ACTION_GO -> "↗"
+            EditorInfo.IME_ACTION_NEXT -> "↓"
             else -> "↵"
         }
         val enterBtn = makeActionButton(enterLabel) {
