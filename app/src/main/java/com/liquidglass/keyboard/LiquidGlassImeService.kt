@@ -1305,7 +1305,20 @@ class LiquidGlassImeService : InputMethodService() {
     private fun isWordBoundary(value: String): Boolean =
         value.length == 1 && (value[0].isWhitespace() || value[0] in ".,!?؟،;:")
 
+    private fun isAutocorrectExcludedEditor(): Boolean {
+        if (isSensitiveEditor()) return true
+        val inputType = currentInputEditorInfo?.inputType ?: return true
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return inputClass == InputType.TYPE_CLASS_NUMBER ||
+            inputClass == InputType.TYPE_CLASS_PHONE ||
+            variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_URI
+    }
+
     private fun correctedWord(word: String): String {
+        if (word.any { it.isDigit() || it in "@._%+'-/" }) return word
         val isArabic = currentLanguage.isArabic
         val normalized = if (isArabic && KeyboardPrefs.isArabicHamzaNormalizationEnabled(this)) {
             ArabicHamzaNormalizer.normalizeWord(word)
@@ -1319,12 +1332,12 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun correctEditableWordBeforeBoundary(field: EditText) {
-        if (isSensitiveEditor()) return
+        if (isAutocorrectExcludedEditor()) return
         val start = field.selectionStart.coerceAtLeast(0)
         val end = field.selectionEnd.coerceAtLeast(0)
         if (start != end) return
         val before = field.text?.substring(0, start).orEmpty()
-        val match = Regex("[\\p{L}\\p{M}]+$").find(before) ?: return
+        val match = Regex("[\\p{L}\\p{M}\\p{N}._%+'@-]+$").find(before) ?: return
         val corrected = correctedWord(match.value)
         if (corrected == match.value) return
         field.text?.replace(match.range.first, start, corrected)
@@ -1347,9 +1360,9 @@ class LiquidGlassImeService : InputMethodService() {
             }
         }
         val connection = currentInputConnection ?: return
-        if (isWordBoundary(value) && !isSensitiveEditor()) {
+        if (isWordBoundary(value) && !isAutocorrectExcludedEditor()) {
             val before = connection.getTextBeforeCursor(100, 0)?.toString().orEmpty()
-            val match = Regex("[\\p{L}\\p{M}]+$").find(before)
+            val match = Regex("[\\p{L}\\p{M}\\p{N}._%+'@-]+$").find(before)
             if (match != null) {
                 val corrected = correctedWord(match.value)
                 if (corrected != match.value) {
