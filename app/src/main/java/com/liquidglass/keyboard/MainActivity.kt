@@ -10,6 +10,7 @@ import java.io.File
 import java.io.FileOutputStream
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -39,7 +40,7 @@ class MainActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(70, 35, 54), Color.rgb(37, 27, 48), Color.rgb(57, 31, 48))
+                intArrayOf(Color.rgb(91, 43, 65), Color.rgb(49, 34, 61), Color.rgb(72, 37, 58))
             )
             isFillViewport = true
             clipToPadding = false
@@ -485,13 +486,19 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             minHeight = dp(48)
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x42FFFFFF, 0x20FFFFFF)
-            ).apply {
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(116, 119, 125))
-            }
+            background = LayerDrawable(arrayOf(
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0x36FFFFFF, 0x1BFFFFFF, 0x0FFFFFFF)
+                ).apply {
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), 0x88FFFFFF.toInt())
+                },
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0x30FFFFFF, 0x08FFFFFF, 0x00FFFFFF)
+                ).apply { cornerRadius = dp(14).toFloat() }
+            ))
             layoutParams = fullWidth().apply { bottomMargin = dp(8) }
             setOnClickListener { onClick() }
         }
@@ -666,13 +673,26 @@ class MainActivity : AppCompatActivity() {
         else -> action
     }
 
-    private fun cardBackground(radius: Int, hero: Boolean) = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        if (hero) intArrayOf(0x52FFFFFF, 0x24FFFFFF, 0x14FFFFFF)
-        else intArrayOf(0x38FFFFFF, 0x1EFFFFFF, 0x12FFFFFF)
-    ).apply {
-        cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), if (hero) 0x99FFFFFF.toInt() else line)
+    private fun cardBackground(radius: Int, hero: Boolean): LayerDrawable {
+        val corner = dp(radius).toFloat()
+        val base = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            if (hero) intArrayOf(0x48FFFFFF, 0x26FFFFFF, 0x16FFFFFF)
+            else intArrayOf(0x32FFFFFF, 0x1CFFFFFF, 0x10FFFFFF)
+        ).apply {
+            cornerRadius = corner
+            setStroke(dp(1), if (hero) 0xA6FFFFFF.toInt() else 0x70FFFFFF)
+        }
+        val sheen = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x38FFFFFF, 0x12FFFFFF, 0x00FFFFFF)
+        ).apply { cornerRadius = corner }
+        val innerRim = GradientDrawable().apply {
+            cornerRadius = corner
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), 0x24FFFFFF)
+        }
+        return LayerDrawable(arrayOf(base, sheen, innerRim))
     }
 
     private fun fullWidth() = LinearLayout.LayoutParams(
