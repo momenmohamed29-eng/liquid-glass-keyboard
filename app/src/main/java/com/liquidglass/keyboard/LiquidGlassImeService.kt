@@ -113,6 +113,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
     }
     override fun onFinishInputView(finishingInput: Boolean) {
+        if (isTranslationPanelVisible) finishLiveTranslation()
         if (clipboardListenerRegistered) {
             runCatching { clipboardManager.removePrimaryClipChangedListener(clipboardChangeListener) }
             clipboardListenerRegistered = false
