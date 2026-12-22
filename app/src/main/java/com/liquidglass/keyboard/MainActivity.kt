@@ -300,7 +300,8 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { toggleLiveKeyboardPreview(screen, this) }
         }
         screen.addView(previewButton, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, dp(52), Gravity.BOTTOM or Gravity.START
+            FrameLayout.LayoutParams.WRAP_CONTENT, dp(52), Gravity.BOTTOM or
+                if (KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this)).isArabic) Gravity.RIGHT else Gravity.LEFT
         ).apply { setMargins(dp(16), dp(8), dp(16), dp(18)) })
         applyPreviewButtonPlacement()
         setContentView(screen)
@@ -963,7 +964,7 @@ class MainActivity : AppCompatActivity() {
         val isArabic = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this)).isArabic
         button.layoutDirection = if (isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         val params = button.layoutParams as? FrameLayout.LayoutParams ?: return
-        params.gravity = Gravity.BOTTOM or Gravity.START
+        params.gravity = Gravity.BOTTOM or if (isArabic) Gravity.RIGHT else Gravity.LEFT
         button.layoutParams = params
     }
 
