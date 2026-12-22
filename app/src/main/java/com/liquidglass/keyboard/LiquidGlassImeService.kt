@@ -1297,7 +1297,10 @@ class LiquidGlassImeService : InputMethodService() {
         } else word
         if (normalized != word) return normalized
         if (!KeyboardPrefs.isAutocorrectEnabled(this)) return word
-        return KeyboardDictionary.correctCached(word, isArabic) ?: word
+        val learnedWords = PersonalLexiconStore.entries(this)
+            .filter { it.kind == PersonalEntryKind.WORD }
+            .map { it.value }
+        return KeyboardDictionary.correctCached(word, isArabic, learnedWords) ?: word
     }
 
     private fun correctEditableWordBeforeBoundary(field: EditText) {
