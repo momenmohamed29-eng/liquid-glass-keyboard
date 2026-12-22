@@ -24,6 +24,15 @@ class PersonalLexiconPolicyTest {
     }
 
     @Test
+    fun disablingWordLearningDoesNotDisableOptedInEmailLearning() {
+        assertNull(PersonalLexiconPolicy.classify("mozera", allowPersonalData = true, allowWords = false))
+        assertEquals(
+            PersonalEntryKind.EMAIL,
+            PersonalLexiconPolicy.classify("momen@example.com", allowPersonalData = true, allowWords = false)
+        )
+    }
+
+    @Test
     fun completedTokenIsExtractedOnlyAtASeparator() {
         assertEquals("momen@example.com", PersonalLexiconPolicy.completedToken("write momen@example.com "))
         assertEquals("01234567890", PersonalLexiconPolicy.completedToken("call 01234567890 "))
