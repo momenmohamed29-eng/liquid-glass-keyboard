@@ -136,12 +136,9 @@ class LiquidGlassImeService : InputMethodService() {
             leftMargin = dp(3)
             rightMargin = dp(3)
         })
-        topBar.addView(makeActionButton("✎") {
-            startActivity(Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra("open_toolbar_customizer", true)
-            })
-        }, LinearLayout.LayoutParams(0, dp(42), 0.8f))
+        topBar.addView(makeActionButton("⚙") {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
         topBar.layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         toolbarView = topBar
         root.addView(topBar)
