@@ -2037,30 +2037,57 @@ class LiquidGlassImeService : InputMethodService() {
     ) {
         private var selectedIndex = -1
         private var finished = false
-        private var selectionPostPending = false
         private var pendingRawX = 0f
         private var pendingRawY = 0f
+        private var layoutListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
+
+        private fun waitForPopupLayout(rawX: Float, rawY: Float) {
+            pendingRawX = rawX
+            pendingRawY = rawY
+            if (layoutListener != null) return
+
+            val listener = object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    if (finished || !popup.isShowing) {
+                        removeLayoutListener()
+                        return
+                    }
+                    if (scrollView.width > 0 && options.all { it.width > 0 && it.height > 0 }) {
+                        removeLayoutListener()
+                        selectAt(pendingRawX, pendingRawY)
+                    }
+                }
+            }
+            layoutListener = listener
+            val observer = scrollView.viewTreeObserver
+            if (observer.isAlive) {
+                observer.addOnGlobalLayoutListener(listener)
+                // Cover the case where layout completed immediately before listener registration.
+                listener.onGlobalLayout()
+            } else {
+                layoutListener = null
+                scrollView.post {
+                    if (!finished && popup.isShowing) selectAt(pendingRawX, pendingRawY)
+                }
+            }
+        }
+
+        private fun removeLayoutListener() {
+            val listener = layoutListener ?: return
+            layoutListener = null
+            val observer = scrollView.viewTreeObserver
+            if (observer.isAlive) observer.removeOnGlobalLayoutListener(listener)
+        }
 
         fun selectAt(rawX: Float, rawY: Float) {
             if (finished || !popup.isShowing) return
 
-            // The long-press callback can run before PopupWindow content has
-            // completed its first layout. Defer hit-testing until option bounds
-            // are measurable, preserving the latest finger position.
+            // PopupWindow may receive the long-press stream before its children
+            // have completed layout. Keep tracking the latest finger position
+            // until all option bounds are measurable; a single posted retry is
+            // not sufficient when the first layout pass is still pending.
             if (scrollView.width <= 0 || options.any { it.width <= 0 || it.height <= 0 }) {
-                pendingRawX = rawX
-                pendingRawY = rawY
-                if (!selectionPostPending) {
-                    selectionPostPending = true
-                    scrollView.post {
-                        selectionPostPending = false
-                        if (!finished && popup.isShowing &&
-                            scrollView.width > 0 && options.all { it.width > 0 && it.height > 0 }
-                        ) {
-                            selectAt(pendingRawX, pendingRawY)
-                        }
-                    }
-                }
+                waitForPopupLayout(rawX, rawY)
                 return
             }
 
@@ -2092,6 +2119,7 @@ class LiquidGlassImeService : InputMethodService() {
         fun finish(commitSelection: Boolean) {
             if (finished) return
             finished = true
+            removeLayoutListener()
             val selected = options.getOrNull(selectedIndex)?.text?.toString()
             runCatching { popup.dismiss() }
             if (commitSelection && !selected.isNullOrEmpty()) onCommit(selected)
