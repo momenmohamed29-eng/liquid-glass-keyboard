@@ -287,8 +287,17 @@ class LiquidGlassImeService : InputMethodService() {
             ).apply { topMargin = dp(4) }
         }
 
-        val spaceBtn = makeKeyButton(if (currentLanguage.isArabic) "مسافة" else "Space") {
+        val spacebarContent = when (KeyboardPrefs.getSpacebarContent(this)) {
+            "brand" -> "◇" // Temporary neutral mark; replace with the approved original brand symbol.
+            "hidden" -> ""
+            else -> if (currentLanguage.isArabic) "AR" else "EN"
+        }
+        val spaceBtn = makeKeyButton(spacebarContent) {
             currentInputConnection?.commitText(" ", 1)
+        }.apply {
+            textSize = if (spacebarContent.isBlank()) 8f else 13f
+            alpha = if (spacebarContent.isBlank()) 0.92f else 1f
+            contentDescription = "Space"
         }
         var spaceDownX = 0f
         spaceBtn.setOnTouchListener { view, event ->
