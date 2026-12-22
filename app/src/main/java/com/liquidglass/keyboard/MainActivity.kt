@@ -64,6 +64,21 @@ class MainActivity : AppCompatActivity() {
             imm.showInputMethodPicker()
         })
 
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(2, 22, 2, 8)
+            addView(TextView(this@MainActivity).apply {
+                text = "اللغات والتخطيط"
+                setTextColor(Color.WHITE)
+                textSize = 18f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "إدارة لغات الكتابة وتوزيع المفاتيح"
+                setTextColor(Color.parseColor("#8294AD"))
+                textSize = 12f
+            })
+        })
         val languageStatus = TextView(this).apply {
             setTextColor(Color.parseColor("#BAE6FD"))
             textSize = 15f
@@ -123,6 +138,21 @@ class MainActivity : AppCompatActivity() {
                 .show()
         })
 
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(2, 22, 2, 8)
+            addView(TextView(this@MainActivity).apply {
+                text = "المظهر والتجربة"
+                setTextColor(Color.WHITE)
+                textSize = 18f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "تحكم في ارتفاع المفاتيح وشفافية الزجاج"
+                setTextColor(Color.parseColor("#8294AD"))
+                textSize = 12f
+            })
+        })
         val heightValue = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 15f
@@ -207,6 +237,21 @@ class MainActivity : AppCompatActivity() {
             KeyboardPrefs.setHapticEnabled(this, it)
         })
 
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(2, 22, 2, 8)
+            addView(TextView(this@MainActivity).apply {
+                text = "هوية MOZERA"
+                setTextColor(Color.WHITE)
+                textSize = 18f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "شعار التطبيق وأيقونته"
+                setTextColor(Color.parseColor("#8294AD"))
+                textSize = 12f
+            })
+        })
         val iconStatus = TextView(this).apply {
             setTextColor(Color.parseColor("#BAE6FD"))
             textSize = 15f
