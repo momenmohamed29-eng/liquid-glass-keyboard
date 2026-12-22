@@ -32,6 +32,22 @@ class SmartSuggestionEngineTest {
     }
 
     @Test
+    fun arabicNextWordPredictionsAppearAfterSpace() {
+        val suggestions = SmartSuggestionEngine.suggest("صباح ", true)
+
+        assertEquals(listOf("الخير", "النور", "الفل"), suggestions.map { it.text })
+        assertTrue(suggestions.all { it.replaceLength == 0 })
+    }
+
+    @Test
+    fun englishNextWordPredictionsAppearAfterSpace() {
+        val suggestions = SmartSuggestionEngine.suggest("good ", false)
+
+        assertEquals(listOf("morning", "afternoon", "evening"), suggestions.map { it.text })
+        assertTrue(suggestions.all { it.replaceLength == 0 })
+    }
+
+    @Test
     fun emptyAndPunctuationOnlyInputHasNoSuggestions() {
         assertTrue(SmartSuggestionEngine.suggest("", true).isEmpty())
         assertTrue(SmartSuggestionEngine.suggest("hello !!!", false).isEmpty())
