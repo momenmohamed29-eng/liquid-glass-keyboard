@@ -37,10 +37,10 @@ object KeyboardPrefs {
     }
 
     fun getGlassOpacity(context: Context): Int =
-        prefs(context).getInt(KEY_OPACITY, 38).coerceIn(0, 140)
+        prefs(context).getInt(KEY_OPACITY, 62).coerceIn(0, 100)
 
     fun setGlassOpacity(context: Context, value: Int) {
-        prefs(context).edit().putInt(KEY_OPACITY, value.coerceIn(0, 140)).apply()
+        prefs(context).edit().putInt(KEY_OPACITY, value.coerceIn(0, 100)).apply()
     }
 
     fun getGlassBlur(context: Context): Int =
