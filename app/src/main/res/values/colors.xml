@@ -13,4 +13,6 @@
     <color name="mozera_glass_highlight">#F1EEF3</color>
     <color name="mozera_text_primary">#F4F0F5</color>
     <color name="mozera_text_secondary">#C3BBC7</color>
+    <!-- Semantic state color; not part of the decorative brand accent. -->
+    <color name="mozera_status_success">#70D6A2</color>
 </resources>

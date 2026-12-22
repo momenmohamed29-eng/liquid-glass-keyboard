@@ -691,7 +691,7 @@ class LiquidGlassImeService : InputMethodService() {
         heading.addView(TextView(this).apply {
             text = "الإيموجي"
             textSize = 16f
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.mozera_text_primary))
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, dp(40), 1f))
@@ -759,7 +759,7 @@ class LiquidGlassImeService : InputMethodService() {
                 text = emoji
                 textSize = 27f
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setTextColor(getColor(R.color.mozera_text_primary))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -792,7 +792,7 @@ class LiquidGlassImeService : InputMethodService() {
         panel.addView(TextView(this).apply {
             text = "اضغط لإدراج الإيموجي • اضغط مطولًا لإضافته أو إزالته من المفضلة"
             textSize = 10f
-            setTextColor(0xFFE0E1E4.toInt())
+            setTextColor(getColor(R.color.mozera_text_primary))
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(2))
         })
@@ -859,7 +859,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         titleRow.addView(TextView(this).apply {
             text = "الأدوات السريعة"
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.mozera_text_primary))
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, dp(38), 1f))
@@ -896,7 +896,7 @@ class LiquidGlassImeService : InputMethodService() {
                 gravity = Gravity.CENTER
                 compoundDrawablePadding = dp(4)
                 setCompoundDrawablesWithIntrinsicBounds(0, toolbarIconResource(action), 0, 0)
-                setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
+                setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.mozera_text_primary)))
                 contentDescription = label
             }, LinearLayout.LayoutParams(dp(76), dp(58)).apply {
                 leftMargin = dp(2)
@@ -948,7 +948,7 @@ class LiquidGlassImeService : InputMethodService() {
             text = "●"
             textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(0xFFBFC5D0.toInt())
+            setTextColor(getColor(R.color.mozera_text_secondary))
             contentDescription = "حالة الترجمة: جاهزة"
         }
         translationStatusView = status
@@ -967,7 +967,7 @@ class LiquidGlassImeService : InputMethodService() {
             if (text.isNotBlank()) {
                 translationErrorNotified = false
                 statusLabel.text = "إعادة المحاولة"
-                statusLabel.setTextColor(0xFFFFD166.toInt())
+                statusLabel.setTextColor(getColor(R.color.mozera_accent_soft))
                 val source = resolveTranslationSource(text)
                 liveTranslationController?.retry(text, source, translationTargetLanguage)
                     ?: requestLiveTranslation(text)
@@ -989,8 +989,8 @@ class LiquidGlassImeService : InputMethodService() {
         }
         val editor = EditText(this).apply {
             setText(translationDraft)
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xFFB8BBC1.toInt())
+            setTextColor(getColor(R.color.mozera_text_primary))
+            setHintTextColor(getColor(R.color.mozera_text_secondary))
             hint = "اكتب… والترجمة تدخل المحادثة مباشرة"
             textSize = 13f
             minLines = 1
@@ -1017,7 +1017,7 @@ class LiquidGlassImeService : InputMethodService() {
                 translationDraft = s?.toString().orEmpty()
                 translationStatusView?.apply {
                     text = if (translationDraft.isBlank()) "●" else "…"
-                    setTextColor(if (translationDraft.isBlank()) 0xFFBFC5D0.toInt() else 0xFFFFD166.toInt())
+                    setTextColor(if (translationDraft.isBlank()) getColor(R.color.mozera_text_secondary) else getColor(R.color.mozera_accent_soft))
                     contentDescription = if (translationDraft.isBlank()) "جاهزة" else "جارٍ الترجمة"
                 }
                 requestLiveTranslation(translationDraft)
@@ -1050,7 +1050,7 @@ class LiquidGlassImeService : InputMethodService() {
                 ) {
                     translationStatusView?.apply {
                         text = "●"
-                        setTextColor(0xFF70D6A2.toInt())
+                        setTextColor(getColor(R.color.mozera_status_success))
                         contentDescription = "الترجمة تعمل"
                     }
                     translationStatusLabel?.apply {
@@ -1084,7 +1084,7 @@ class LiquidGlassImeService : InputMethodService() {
                 if (isTranslationPanelVisible) {
                     translationStatusView?.apply {
                         text = "●"
-                        setTextColor(0xFFFFD166.toInt())
+                        setTextColor(getColor(R.color.mozera_accent_soft))
                         contentDescription = if (state == "downloading") {
                             "جارٍ تجهيز حزمة اللغة"
                         } else "جارٍ تنفيذ الترجمة"
@@ -1093,7 +1093,7 @@ class LiquidGlassImeService : InputMethodService() {
                         text = if (state == "downloading") "تجهيز اللغة" else ""
                         visibility = if (state == "downloading") View.VISIBLE else View.GONE
                         isClickable = false
-                        setTextColor(0xFFFFD166.toInt())
+                        setTextColor(getColor(R.color.mozera_accent_soft))
                     }
                 }
             }
@@ -1458,7 +1458,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         header.addView(TextView(this).apply {
             text = "الحافظة الذكية"
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.mozera_text_primary))
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, dp(38), 1f))
@@ -1484,7 +1484,7 @@ class LiquidGlassImeService : InputMethodService() {
         if (currentClip.isBlank()) {
             panel.addView(TextView(this).apply {
                 text = "الحافظة فارغة حاليًا"
-                setTextColor(0xFFBFC1C6.toInt())
+                setTextColor(getColor(R.color.mozera_text_secondary))
                 textSize = 11f
                 setPadding(dp(4), dp(4), dp(4), dp(5))
             })
@@ -1503,7 +1503,7 @@ class LiquidGlassImeService : InputMethodService() {
             if (history.isEmpty()) {
                 panel.addView(TextView(this).apply {
                     text = "ستظهر هنا النصوص التي تنسخها."
-                    setTextColor(0xFFBFC1C6.toInt())
+                    setTextColor(getColor(R.color.mozera_text_secondary))
                     textSize = 11f
                 })
             } else {
@@ -1578,7 +1578,7 @@ class LiquidGlassImeService : InputMethodService() {
         if (saved.isEmpty()) {
             panel.addView(TextView(this).apply {
                 text = "لا توجد نصوص محفوظة حتى الآن."
-                setTextColor(0xFFBFC1C6.toInt())
+                setTextColor(getColor(R.color.mozera_text_secondary))
                 textSize = 11f
             })
         } else {
@@ -1908,7 +1908,7 @@ class LiquidGlassImeService : InputMethodService() {
             if (matches.isEmpty()) {
                 results.addView(TextView(this).apply {
                     text = if (term.isBlank()) "لا توجد نصوص محفوظة أو نسخ حديثة." else "لا توجد نتائج مطابقة."
-                    setTextColor(0xFFBFC1C6.toInt())
+                    setTextColor(getColor(R.color.mozera_text_secondary))
                     textSize = 13f
                     gravity = Gravity.CENTER
                     setPadding(dp(8), dp(18), dp(8), dp(18))
@@ -2098,7 +2098,7 @@ class LiquidGlassImeService : InputMethodService() {
         return TextView(this).apply {
             this.text = text
             textSize = if (utility) 17f else 19f
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.mozera_text_primary))
             gravity = Gravity.CENTER
             includeFontPadding = false
             minWidth = 0
@@ -2273,7 +2273,7 @@ class LiquidGlassImeService : InputMethodService() {
             TextView(this).apply {
                 text = alternative
                 textSize = 16f
-                setTextColor(Color.WHITE)
+                setTextColor(getColor(R.color.mozera_text_primary))
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 isClickable = false
@@ -2524,7 +2524,7 @@ class LiquidGlassImeService : InputMethodService() {
                 setBounds(0, 0, dp(26), dp(26))
             }
             setCompoundDrawables(icon, null, null, null)
-            setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(Color.WHITE))
+            setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.mozera_text_primary)))
             elevation = dp(3).toFloat()
             setOnClickListener {
                 vibrateKey()
@@ -2616,7 +2616,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
         header.addView(TextView(this).apply {
             text = if (currentLanguage.isArabic) "الإملاء الصوتي" else "Voice typing"
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.mozera_text_primary))
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, dp(34), 1f))
@@ -2628,14 +2628,14 @@ class LiquidGlassImeService : InputMethodService() {
         panel.addView(header)
         voiceStatusView = TextView(this).apply {
             text = voiceStatus
-            setTextColor(0xFFE2E3E5.toInt())
+            setTextColor(getColor(R.color.mozera_text_primary))
             textSize = 12f
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         panel.addView(voiceStatusView)
         voiceTranscriptView = TextView(this).apply {
             text = voiceTranscript.ifBlank { if (currentLanguage.isArabic) "اضغط بدء وابدأ الكلام…" else "Tap start and speak…" }
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.mozera_text_primary))
             textSize = 15f
             minHeight = dp(48)
             setPadding(dp(8), dp(7), dp(8), dp(7))
