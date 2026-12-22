@@ -68,7 +68,7 @@ class LiquidGlassImeService : InputMethodService() {
                 isVoicePanelVisible = true
                 if (isInputViewShown && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                     pendingVoiceStart = false
-                    setInputView(onCreateInputView())
+                    isVoicePanelVisible = false
                     startInlineVoice()
                 }
             } else if (intent?.action == ACTION_LAYOUT_CHANGED) {
@@ -89,11 +89,8 @@ class LiquidGlassImeService : InputMethodService() {
         }
         if (pendingVoiceStart && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             pendingVoiceStart = false
-            isVoicePanelVisible = true
-            handler.post {
-                setInputView(onCreateInputView())
-                startInlineVoice()
-            }
+            isVoicePanelVisible = false
+            handler.post { startInlineVoice() }
         }
         else if (needsInputViewRefresh) {
             // Rebuild only after an explicit settings/picker change, never on
@@ -137,6 +134,8 @@ class LiquidGlassImeService : InputMethodService() {
     private var needsInputViewRefresh = false
     private var voiceTranscript = ""
     private var voiceStatus = "جاهز للاستماع"
+    private var voiceHasComposingText = false
+    private var voiceInputConnection: InputConnection? = null
     private var voiceStatusView: TextView? = null
     private var voiceTranscriptView: TextView? = null
     private var voiceStartButton: TextView? = null
@@ -1686,25 +1685,19 @@ class LiquidGlassImeService : InputMethodService() {
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            isVoicePanelVisible = true
-            voiceStatus = "هنطلب إذن الميكروفون من نافذة النظام مرة واحدة."
-            setInputView(onCreateInputView())
+            showToolbarMessage("سيظهر إذن الميكروفون من النظام لأول مرة فقط.")
             startActivity(Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra("request_audio_permission", true)
             })
             return
         }
-        isVoicePanelVisible = !isVoicePanelVisible
-        if (!isVoicePanelVisible) {
-            stopInlineVoice(cancel = true)
-            setInputView(onCreateInputView())
-            return
+        if (voiceIsListening) {
+            stopInlineVoice(cancel = false)
+        } else {
+            isVoicePanelVisible = false
+            startInlineVoice()
         }
-        voiceTranscript = ""
-        voiceStatus = "جاهز للاستماع"
-        setInputView(onCreateInputView())
-        startInlineVoice()
     }
 
     private fun createVoicePanel(): View {
@@ -1773,38 +1766,71 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun startInlineVoice() {
+        if (isSensitiveEditor()) {
+            showToolbarMessage("الإملاء الصوتي غير متاح داخل الحقول الحساسة.")
+            return
+        }
+        if (!KeyboardPrefs.isVoiceEnabled(this)) {
+            showToolbarMessage("الإملاء الصوتي متوقف من الإعدادات.")
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            voiceStatus = "اسمح باستخدام الميكروفون من نافذة الإذن التي ستظهر."
-            refreshVoicePanel()
+            showToolbarMessage("إذن الميكروفون غير متاح.")
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            voiceStatus = "خدمة التعرف على الكلام غير متاحة على الجهاز."
-            refreshVoicePanel()
+            showToolbarMessage("خدمة التعرف على الكلام غير متاحة على الجهاز.")
             return
         }
+        val connection = currentInputConnection ?: return
         voiceRecognizer?.destroy()
+        voiceInputConnection = connection
+        voiceHasComposingText = false
+        voiceTranscript = ""
+        voiceIsListening = true
         voiceRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
             recognizer.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { voiceStatus = "اتكلم الآن…"; refreshVoicePanel() }
-                override fun onBeginningOfSpeech() { voiceStatus = "جاري الاستماع"; refreshVoicePanel() }
+                override fun onReadyForSpeech(params: Bundle?) {
+                    showToolbarMessage("اتكلم الآن…")
+                }
+                override fun onBeginningOfSpeech() = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() { voiceIsListening = false; voiceStatus = "جاري معالجة الكلام…"; refreshVoicePanel() }
+                override fun onEndOfSpeech() {
+                    showToolbarMessage("جاري معالجة الكلام…")
+                }
                 override fun onError(error: Int) {
                     voiceIsListening = false
-                    voiceStatus = "لم يكتمل التعرف على الصوت. حاول مرة أخرى."
-                    refreshVoicePanel()
+                    if (voiceHasComposingText) voiceInputConnection?.finishComposingText()
+                    voiceHasComposingText = false
+                    voiceInputConnection = null
+                    showToolbarMessage("تعذر التعرف على الكلام. حاول مرة أخرى.")
+                    voiceRecognizer?.destroy()
+                    voiceRecognizer = null
                 }
                 override fun onResults(results: Bundle?) {
                     voiceIsListening = false
-                    voiceTranscript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    voiceStatus = if (voiceTranscript.isBlank()) "لم يتم التعرف على كلام." else "راجع النص ثم اضغط إدراج."
-                    refreshVoicePanel()
+                    val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull().orEmpty().trim()
+                    if (finalText.isNotEmpty()) {
+                        voiceInputConnection?.commitText(finalText, 1)
+                        showToolbarMessage("تم إدراج النص الصوتي.")
+                    } else {
+                        if (voiceHasComposingText) voiceInputConnection?.finishComposingText()
+                        showToolbarMessage("لم يتم التعرف على كلام.")
+                    }
+                    voiceHasComposingText = false
+                    voiceInputConnection = null
+                    voiceRecognizer?.destroy()
+                    voiceRecognizer = null
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
-                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    if (partial.isNotBlank()) { voiceTranscript = partial; refreshVoicePanel() }
+                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull().orEmpty().trim()
+                    if (partial.isNotEmpty()) {
+                        voiceTranscript = partial
+                        voiceHasComposingText = voiceInputConnection?.setComposingText(partial, 1) == true
+                    }
                 }
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             })
@@ -1815,17 +1841,17 @@ class LiquidGlassImeService : InputMethodService() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, currentLanguage.localeTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
-        voiceTranscript = ""
-        voiceIsListening = true
-        voiceStatus = "جاري تشغيل الميكروفون…"
-        refreshVoicePanel()
+        showToolbarMessage("الميكروفون يعمل…")
         try {
             voiceRecognizer?.startListening(request)
         } catch (_: Exception) {
             voiceIsListening = false
-            voiceStatus = "تعذر بدء الاستماع. حاول مرة أخرى."
-            refreshVoicePanel()
+            voiceInputConnection = null
+            showToolbarMessage("تعذر بدء الاستماع. حاول مرة أخرى.")
+            voiceRecognizer?.destroy()
+            voiceRecognizer = null
         }
     }
 
@@ -1835,10 +1861,16 @@ class LiquidGlassImeService : InputMethodService() {
         }
         voiceIsListening = false
         if (cancel) {
+            if (voiceHasComposingText) voiceInputConnection?.setComposingText("", 1)
+            voiceHasComposingText = false
+            voiceInputConnection = null
             voiceRecognizer?.destroy()
             voiceRecognizer = null
+        } else {
+            voiceInputConnection?.finishComposingText()
+            voiceHasComposingText = false
+            voiceInputConnection = null
         }
-        refreshVoicePanel()
     }
 
     override fun onDestroy() {
