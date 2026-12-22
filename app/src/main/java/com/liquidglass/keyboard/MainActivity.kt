@@ -28,16 +28,19 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 /** MOZERA settings hub: grouped controls with a consistent dark/glass design system. */
 class MainActivity : AppCompatActivity() {
     companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742; private const val REQUEST_MIC_SETTINGS = 743 }
-    private val ink = Color.rgb(7, 10, 16)
+    private val ink = Color.rgb(39, 21, 34)
     private val textPrimary = Color.rgb(245, 248, 255)
     private val textSecondary = Color.rgb(183, 185, 190)
-    private val line = Color.rgb(82, 84, 90)
+    private val line = Color.argb(88, 255, 255, 255)
     private val accent = Color.rgb(255, 65, 83)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(ink)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(70, 35, 54), Color.rgb(37, 27, 48), Color.rgb(57, 31, 48))
+            )
             isFillViewport = true
             clipToPadding = false
         }
@@ -484,7 +487,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(57, 59, 64), Color.rgb(25, 26, 30))
+                intArrayOf(0x42FFFFFF, 0x20FFFFFF)
             ).apply {
                 cornerRadius = dp(14).toFloat()
                 setStroke(dp(1), Color.rgb(116, 119, 125))
@@ -665,11 +668,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun cardBackground(radius: Int, hero: Boolean) = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        if (hero) intArrayOf(Color.rgb(48, 50, 55), Color.rgb(19, 20, 23))
-        else intArrayOf(Color.rgb(39, 41, 45), Color.rgb(16, 17, 20))
+        if (hero) intArrayOf(0x52FFFFFF, 0x24FFFFFF, 0x14FFFFFF)
+        else intArrayOf(0x38FFFFFF, 0x1EFFFFFF, 0x12FFFFFF)
     ).apply {
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), line)
+        setStroke(dp(1), if (hero) 0x99FFFFFF.toInt() else line)
     }
 
     private fun fullWidth() = LinearLayout.LayoutParams(
