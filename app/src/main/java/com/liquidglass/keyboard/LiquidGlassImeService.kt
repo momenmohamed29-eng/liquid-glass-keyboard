@@ -1069,7 +1069,10 @@ class LiquidGlassImeService : InputMethodService() {
             val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages()
             when {
                 source.any { it in '\u0600'..'\u06FF' } -> "ar"
-                source.any { it in '\u0400'..'\u04FF' } -> "ru"
+                source.any { it in '\u0400'..'\u04FF' } -> {
+                    currentLanguage.localeTag.substringBefore('-')
+                        .takeIf { it in setOf("ru", "uk") && it in supported } ?: "ru"
+                }
                 source.any { it in '\u0900'..'\u097F' } -> "hi"
                 else -> currentLanguage.localeTag.substringBefore('-')
                     .takeIf { it in supported } ?: "en"
