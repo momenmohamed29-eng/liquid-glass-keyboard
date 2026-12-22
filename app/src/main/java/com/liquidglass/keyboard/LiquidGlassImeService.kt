@@ -950,8 +950,10 @@ class LiquidGlassImeService : InputMethodService() {
                 textSize = 12f
                 setPadding(dp(4), dp(10), dp(4), dp(5))
             })
-            val imageFiles = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
-                .getStringSet("images", emptySet())?.toList().orEmpty()
+            val imagePrefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
+            val pinnedImages = imagePrefs.getStringSet("pinned_images", emptySet()) ?: emptySet()
+            val imageFiles = (imagePrefs.getStringSet("images", emptySet()) ?: emptySet())
+                .sortedWith(compareByDescending<String> { it in pinnedImages }.thenBy { it })
             panel.addView(makeActionButton("＋ استيراد صورة من الحافظة الحالية") {
                 val clipUri = (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
                     .primaryClip?.getItemAt(0)?.uri
@@ -972,7 +974,13 @@ class LiquidGlassImeService : InputMethodService() {
                 }
                 imageFiles.take(10).forEach { value ->
                     val imageFile = File(File(filesDir, "clipboard-images"), value)
+                    if (!imageFile.exists()) return@forEach
                     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
+                    val tile = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(dp(2), dp(2), dp(2), dp(2))
+                    }
                     val preview = ImageView(this).apply {
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         setImageURI(uri)
@@ -981,24 +989,33 @@ class LiquidGlassImeService : InputMethodService() {
                         setPadding(dp(3), dp(3), dp(3), dp(3))
                         setOnClickListener { insertClipboardImage(value) }
                         setOnLongClickListener {
-                            val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
-                            val remaining = (prefs.getStringSet("images", emptySet()) ?: emptySet())
+                            val remaining = (imagePrefs.getStringSet("images", emptySet()) ?: emptySet())
                                 .toMutableSet().apply { remove(value) }
-                            prefs.edit().putStringSet("images", remaining).apply()
+                            val remainingPinned = (imagePrefs.getStringSet("pinned_images", emptySet()) ?: emptySet())
+                                .toMutableSet().apply { remove(value) }
+                            imagePrefs.edit().putStringSet("images", remaining)
+                                .putStringSet("pinned_images", remainingPinned).apply()
                             imageFile.delete()
                             setInputView(onCreateInputView())
                             true
                         }
                     }
-                    imageRow.addView(preview, LinearLayout.LayoutParams(dp(68), dp(68)).apply {
-                        leftMargin = dp(4); rightMargin = dp(4)
+                    tile.addView(preview, LinearLayout.LayoutParams(dp(68), dp(68)))
+                    tile.addView(makeActionButton(if (value in pinnedImages) "★ مثبتة" else "☆ تثبيت") {
+                        val updated = (imagePrefs.getStringSet("pinned_images", emptySet()) ?: emptySet()).toMutableSet()
+                        if (!updated.add(value)) updated.remove(value)
+                        imagePrefs.edit().putStringSet("pinned_images", updated).apply()
+                        setInputView(onCreateInputView())
+                    }, LinearLayout.LayoutParams(dp(76), dp(30)).apply { topMargin = dp(2) })
+                    imageRow.addView(tile, LinearLayout.LayoutParams(dp(82), dp(102)).apply {
+                        leftMargin = dp(3); rightMargin = dp(3)
                     })
                 }
                 val imageScroll = HorizontalScrollView(this).apply {
                     isHorizontalScrollBarEnabled = false
                     addView(imageRow)
                 }
-                panel.addView(imageScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(76)))
+                panel.addView(imageScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(108)))
                 panel.addView(makeActionButton("＋ إضافة صورة أخرى") {
                     startActivity(Intent(this, MainActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
