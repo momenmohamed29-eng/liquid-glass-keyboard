@@ -21,6 +21,9 @@ object KeyboardPrefs {
     private const val KEY_REDUCED_MOTION = "reduced_motion"
     private const val KEY_SHOW_SUGGESTIONS = "show_suggestions"
     private const val KEY_SMART_CLIPBOARD = "smart_clipboard_enabled"
+    private const val KEY_TRANSLATION_ENABLED = "translation_enabled"
+    private const val KEY_TRANSLATION_TARGET = "translation_target"
+    private const val KEY_VOICE_ENABLED = "voice_enabled"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -95,8 +98,8 @@ object KeyboardPrefs {
         prefs(context).edit().putBoolean(KEY_SPACE_SWIPE_LANGUAGE, enabled).apply()
     }
 
-    val defaultToolbarActions = listOf("translate", "stickers", "emoji", "clipboard", "text_edit", "voice", "settings")
-    val allToolbarActions = listOf("translate", "stickers", "emoji", "clipboard", "text_edit", "voice", "settings")
+    val defaultToolbarActions = listOf("translate", "clipboard", "emoji", "stickers", "text_edit", "save_snippet", "voice", "settings")
+    val allToolbarActions = listOf("translate", "clipboard", "emoji", "stickers", "text_edit", "save_snippet", "voice", "settings")
 
     fun getToolbarActions(context: Context): List<String> {
         val saved = prefs(context).getString(KEY_TOOLBAR_ACTIONS, null) ?: return defaultToolbarActions
@@ -147,6 +150,31 @@ object KeyboardPrefs {
 
     fun setSmartClipboardEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_SMART_CLIPBOARD, enabled).apply()
+    }
+
+
+    fun isTranslationEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_TRANSLATION_ENABLED, true)
+
+    fun setTranslationEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_TRANSLATION_ENABLED, enabled).apply()
+    }
+
+    /** auto = translate to the opposite supported language; ar/en = fixed target. */
+    fun getTranslationTarget(context: Context): String =
+        prefs(context).getString(KEY_TRANSLATION_TARGET, "auto")
+            ?.takeIf { it in setOf("auto", "ar", "en") } ?: "auto"
+
+    fun setTranslationTarget(context: Context, target: String) {
+        val safeTarget = if (target in setOf("auto", "ar", "en")) target else "auto"
+        prefs(context).edit().putString(KEY_TRANSLATION_TARGET, safeTarget).apply()
+    }
+
+    fun isVoiceEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_VOICE_ENABLED, true)
+
+    fun setVoiceEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_VOICE_ENABLED, enabled).apply()
     }
 
     fun isHapticEnabled(context: Context): Boolean =
