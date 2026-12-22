@@ -1,6 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.LiquidGlass" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Material components and dialogs use the same MOZERA palette as custom screens. -->
+        <item name="colorPrimary">@color/mozera_accent</item>
+        <item name="colorOnPrimary">@color/mozera_text_primary</item>
+        <item name="colorPrimaryContainer">@color/mozera_wine_deep</item>
+        <item name="colorOnPrimaryContainer">@color/mozera_text_primary</item>
+        <item name="colorSecondary">@color/mozera_glass_edge</item>
+        <item name="colorOnSecondary">@color/mozera_ink</item>
+        <item name="colorSecondaryContainer">@color/mozera_plum</item>
+        <item name="colorOnSecondaryContainer">@color/mozera_text_primary</item>
+        <item name="colorTertiary">@color/mozera_accent_soft</item>
+        <item name="colorOnTertiary">@color/mozera_ink</item>
+        <item name="colorSurface">@color/mozera_ink</item>
+        <item name="colorOnSurface">@color/mozera_text_primary</item>
+        <item name="colorSurfaceVariant">@color/mozera_plum</item>
+        <item name="colorOnSurfaceVariant">@color/mozera_text_secondary</item>
+        <item name="colorOutline">@color/mozera_glass_edge</item>
         <item name="android:statusBarColor">@color/mozera_wine_deep</item>
         <item name="android:navigationBarColor">@color/mozera_ink</item>
         <item name="android:windowLightStatusBar">false</item>
