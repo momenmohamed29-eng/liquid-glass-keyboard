@@ -101,6 +101,10 @@ class LiquidGlassImeService : InputMethodService() {
             clipboardManager.addPrimaryClipChangedListener(clipboardChangeListener)
             clipboardListenerRegistered = true
         }
+        // Snapshot the existing primary clip on every keyboard open. The
+        // capture method enforces the explicit Smart Clipboard opt-in and
+        // refuses sensitive editor fields; the listener alone only sees future changes.
+        captureClipboardTextHistory()
         if (pendingVoiceStart && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             pendingVoiceStart = false
             isVoicePanelVisible = false
@@ -1422,7 +1426,7 @@ class LiquidGlassImeService : InputMethodService() {
             // One-time best-effort migration from the old delimiter-based history.
             prefs.getString("text_history", "").orEmpty().split('|').filter { it.isNotBlank() }
         }
-        val updated = (captured + previous).distinct().take(30)
+        val updated = ClipboardHistoryCodec.mergeLatest(captured, previous, limit = 30)
         prefs.edit().putString("text_history_v2", ClipboardHistoryCodec.encode(updated)).apply()
         if (isClipboardPanelVisible) {
             needsInputViewRefresh = true

@@ -8,6 +8,17 @@ import java.util.Base64
  * URL-safe Base64 never contains the period used between entries.
  */
 object ClipboardHistoryCodec {
+    /** Merge newest clipboard items first, preserving order and removing duplicates. */
+    fun mergeLatest(captured: List<String>, previous: List<String>, limit: Int = 30): List<String> {
+        if (limit <= 0) return emptyList()
+        return (captured.asSequence() + previous.asSequence())
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .distinct()
+            .take(limit)
+            .toList()
+    }
+
     fun encode(items: List<String>): String =
         items.joinToString(".") { item ->
             Base64.getUrlEncoder().withoutPadding()

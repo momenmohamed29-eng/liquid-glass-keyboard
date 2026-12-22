@@ -21,6 +21,24 @@ class ClipboardHistoryCodecTest {
         assertEquals(emptyList<String>(), ClipboardHistoryCodec.decode(ClipboardHistoryCodec.encode(emptyList())))
     }
 
+
+    @Test
+    fun mergeLatestPutsNewItemsFirstDeduplicatesAndCapsHistory() {
+        assertEquals(
+            listOf("new", "shared", "old"),
+            ClipboardHistoryCodec.mergeLatest(
+                captured = listOf("new", "shared", "new", " "),
+                previous = listOf("shared", "old"),
+                limit = 3
+            )
+        )
+    }
+
+    @Test
+    fun mergeLatestWithNonPositiveLimitReturnsEmptyHistory() {
+        assertEquals(emptyList<String>(), ClipboardHistoryCodec.mergeLatest(listOf("new"), listOf("old"), 0))
+    }
+
     @Test
     fun malformedTokensAreIgnored() {
         assertEquals(listOf("valid"), ClipboardHistoryCodec.decode("dmFsaWQ.!bad."))
