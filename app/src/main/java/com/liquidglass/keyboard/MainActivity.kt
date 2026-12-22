@@ -387,53 +387,46 @@ class MainActivity : AppCompatActivity() {
                 dialog.dismiss()
                 android.widget.Toast.makeText(this, "تم حفظ لغة الترجمة.", android.widget.Toast.LENGTH_SHORT).show()
             }
-            .setNeutralButton("تنزيل حزم اللغات") { _, _ -> downloadTranslationModels() }
+            .setNeutralButton("إدارة حزم اللغات") { _, _ -> showTranslationModelManager() }
             .setNegativeButton("إغلاق", null)
             .show()
     }
 
-    private fun downloadTranslationModels() {
+    private fun downloadTranslationModels(selectedCodes: List<String>) {
         val manager = RemoteModelManager.getInstance()
         val conditions = DownloadConditions.Builder().build()
-        val codes = translationModelCodes()
+        val codes = selectedCodes.distinct().filter { it in translationModelCodes() }
         if (codes.isEmpty()) {
-            android.widget.Toast.makeText(this, "لا توجد حزم ترجمة مدعومة في هذه النسخة.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, "اختار لغة واحدة على الأقل.", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
         var finished = 0
         var failed = 0
         android.widget.Toast.makeText(
-            this, "بدأ تجهيز ${codes.size} حزمة لغة. قد يستغرق التنزيل بعض الوقت.",
+            this, "بدأ تنزيل ${codes.size} حزمة لغة محددة.",
             android.widget.Toast.LENGTH_LONG
         ).show()
         codes.forEach { code ->
             val model = TranslateRemoteModel.Builder(code).build()
-            runCatching {
-                manager.download(model, conditions)
-                    .addOnSuccessListener {
-                        finished++
-                        if (finished + failed == codes.size) {
-                            android.widget.Toast.makeText(
-                                this, "اكتمل تجهيز حزم اللغات: $finished نجحت، $failed تعذرت.",
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                        }
+            manager.download(model, conditions)
+                .addOnSuccessListener {
+                    finished++
+                    if (finished + failed == codes.size) {
+                        android.widget.Toast.makeText(
+                            this, "انتهى تجهيز اللغات: $finished نجحت، $failed تعذرت.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
                     }
-                    .addOnFailureListener {
-                        failed++
-                        if (finished + failed == codes.size) {
-                            android.widget.Toast.makeText(
-                                this, "اكتمل التنزيل جزئيًا: $finished نجحت، $failed تعذرت.",
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-            }.onFailure {
-                failed++
-                if (finished + failed == codes.size) {
-                    android.widget.Toast.makeText(this, "تعذر تنزيل بعض حزم الترجمة.", android.widget.Toast.LENGTH_LONG).show()
                 }
-            }
+                .addOnFailureListener {
+                    failed++
+                    if (finished + failed == codes.size) {
+                        android.widget.Toast.makeText(
+                            this, "انتهى التنزيل: $finished نجحت، $failed تعذرت. افحص الإنترنت.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
         }
     }
 
@@ -463,11 +456,17 @@ class MainActivity : AppCompatActivity() {
         val labels = codes.map { code ->
             val name = java.util.Locale.forLanguageTag(code)
                 .getDisplayLanguage(java.util.Locale("ar"))
-            "$name: " + if (states[code] == true) "جاهزة" else "غير محمّلة"
-        }
-        AlertDialog.Builder(this).setTitle("حزم الترجمة")
-            .setMessage(labels.joinToString("\n"))
-            .setPositiveButton("تنزيل الحزم") { _, _ -> downloadTranslationModels() }
+            "$name — " + if (states[code] == true) "جاهزة" else "غير محمّلة"
+        }.toTypedArray()
+        val selected = BooleanArray(codes.size)
+        AlertDialog.Builder(this)
+            .setTitle("حزم الترجمة — اختر اللغات المطلوبة")
+            .setMultiChoiceItems(labels, selected) { _, which, checked ->
+                selected[which] = checked
+            }
+            .setPositiveButton("تنزيل المحدد") { _, _ ->
+                downloadTranslationModels(codes.filterIndexed { index, _ -> selected[index] })
+            }
             .setNegativeButton("إغلاق", null)
             .show()
     }
