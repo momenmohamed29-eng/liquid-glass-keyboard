@@ -32,13 +32,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Keep the same debug signing key between CI runs so Android accepts
-      # each new debug APK as an in-place update of the installed app.
-      - name: Restore stable Android debug signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: liquid-glass-debug-signing-key-v1
+      # This repository key is for development/debug APKs only. Keeping
+      # it fixed makes every CI APK install as an update over the previous one.
+      - name: Install stable Android debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          base64 --decode ci/debug.keystore.b64 > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep "SHA256:"
 
       - name: Setup Android SDK & Licenses
         run: |
@@ -93,6 +94,10 @@ jobs:
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
           done
           exit 1
+
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
