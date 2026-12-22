@@ -1,6 +1,8 @@
 package com.liquidglass.keyboard
 
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
@@ -12,11 +14,14 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
@@ -40,26 +45,22 @@ class LiquidGlassImeService : InputMethodService() {
     companion object { const val ACTION_LAYOUT_CHANGED = "com.liquidglass.keyboard.ACTION_LAYOUT_CHANGED" }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val voiceResultReceiver = object : BroadcastReceiver() {
+    private val layoutChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_LAYOUT_CHANGED) {
-                if (isInputViewShown) setInputView(onCreateInputView())
-                return
+            if (intent?.action == ACTION_LAYOUT_CHANGED && isInputViewShown) {
+                setInputView(onCreateInputView())
             }
-            val transcript = intent?.getStringExtra(VoiceInputActivity.EXTRA_TRANSCRIPT)
-                ?.trim().orEmpty()
-            if (transcript.isNotEmpty()) showVoiceReviewDialog(transcript)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        val filter = IntentFilter(VoiceInputActivity.ACTION_VOICE_RESULT).apply { addAction(ACTION_LAYOUT_CHANGED) }
+        val filter = IntentFilter(ACTION_LAYOUT_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(voiceResultReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            registerReceiver(layoutChangeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("DEPRECATION")
-            registerReceiver(voiceResultReceiver, filter)
+            registerReceiver(layoutChangeReceiver, filter)
         }
     }
     private var isShiftActive = false
@@ -70,10 +71,17 @@ class LiquidGlassImeService : InputMethodService() {
     private var isStickerPanelVisible = false
     private var isQuickSettingsVisible = false
     private var translationResult: String? = null
+    private var isVoicePanelVisible = false
+    private var voiceRecognizer: SpeechRecognizer? = null
+    private var voiceIsListening = false
+    private var voiceTranscript = ""
+    private var voiceStatus = "جاهز للاستماع"
+    private var voiceStatusView: TextView? = null
+    private var voiceTranscriptView: TextView? = null
+    private var voiceStartButton: TextView? = null
     private val currentLanguage: KeyboardLanguage
         get() = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
     private var isDeleting = false
-    private var voiceInputConnection: InputConnection? = null
     private var toolbarView: LinearLayout? = null
     private var suggestionStrip: LinearLayout? = null
     private val suggestionViews = mutableListOf<TextView>()
@@ -176,6 +184,9 @@ class LiquidGlassImeService : InputMethodService() {
 
         if (isQuickSettingsVisible) {
             root.addView(createQuickSettingsPanel())
+        }
+        if (isVoicePanelVisible) {
+            root.addView(createVoicePanel())
         }
         if (isEmojiPanelVisible) {
             root.addView(createEmojiPanel())
@@ -1018,65 +1029,162 @@ class LiquidGlassImeService : InputMethodService() {
         startActivity(intent)
     }
 
-    private fun showVoiceReviewDialog(transcript: String) {
-        val editor = android.widget.EditText(this).apply {
-            setText(transcript)
-            setSelection(text.length)
-            textSize = 18f
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            hint = "راجع النص قبل إدراجه"
-            minLines = 2
-            maxLines = 6
+    private fun launchVoiceInput() {
+        isVoicePanelVisible = !isVoicePanelVisible
+        if (!isVoicePanelVisible) {
+            stopInlineVoice(cancel = true)
+            setInputView(onCreateInputView())
+            return
         }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), 0)
-            addView(editor, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
-            addView(makeActionButton("تنسيق سريع للنص") {
-                editor.setText(VoiceTextFormatter.normalize(editor.text.toString()))
-                editor.setSelection(editor.text.length)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
-                topMargin = dp(8)
-            })
-        }
-        AlertDialog.Builder(this)
-            .setTitle("راجع كلامك قبل الإرسال")
-            .setMessage("النص الذي تم التعرف عليه — يمكنك تعديله ثم إدراجه بعلامة الصح.")
-            .setView(container)
-            .setPositiveButton("✓ إدراج النص") { _, _ ->
-                val finalText = editor.text.toString().trim()
-                if (finalText.isNotEmpty()) (voiceInputConnection ?: currentInputConnection)?.commitText(finalText, 1)
-                voiceInputConnection = null
-            }
-            .setNegativeButton("إلغاء") { _, _ -> voiceInputConnection = null }
-            .setOnCancelListener { voiceInputConnection = null }
-            .show()
+        voiceTranscript = ""
+        voiceStatus = "جاهز للاستماع"
+        setInputView(onCreateInputView())
+        startInlineVoice()
     }
 
-    private fun launchVoiceInput() {
-        voiceInputConnection = currentInputConnection
-        val intent = Intent(this, VoiceInputActivity::class.java).apply {
-            putExtra(VoiceInputActivity.EXTRA_LANGUAGE, currentLanguage.localeTag)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun createVoicePanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = glassPanelDrawable(dp(16), true)
         }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = if (currentLanguage.isArabic) "الإملاء الصوتي" else "Voice typing"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        header.addView(makeActionButton("×") {
+            stopInlineVoice(cancel = true)
+            isVoicePanelVisible = false
+            setInputView(onCreateInputView())
+        }, LinearLayout.LayoutParams(dp(38), dp(34)))
+        panel.addView(header)
+        voiceStatusView = TextView(this).apply {
+            text = voiceStatus
+            setTextColor(0xFF8ED8FF.toInt())
+            textSize = 12f
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        panel.addView(voiceStatusView)
+        voiceTranscriptView = TextView(this).apply {
+            text = voiceTranscript.ifBlank { if (currentLanguage.isArabic) "اضغط بدء وابدأ الكلام…" else "Tap start and speak…" }
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            minHeight = dp(48)
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = glassKeyDrawable(false, false)
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        }
+        panel.addView(voiceTranscriptView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        voiceStartButton = makeActionButton(if (voiceIsListening) "■ إيقاف" else "● بدء الاستماع") {
+            if (voiceIsListening) stopInlineVoice(cancel = false) else startInlineVoice()
+        }
+        controls.addView(voiceStartButton, LinearLayout.LayoutParams(0, dp(40), 1f))
+        controls.addView(makeActionButton("تنسيق") {
+            voiceTranscript = VoiceTextFormatter.normalize(voiceTranscript)
+            refreshVoicePanel()
+        }, LinearLayout.LayoutParams(dp(76), dp(40)))
+        controls.addView(makeActionButton("إدراج") {
+            val text = voiceTranscript.trim()
+            if (text.isNotEmpty()) currentInputConnection?.commitText(text, 1)
+            stopInlineVoice(cancel = true)
+            isVoicePanelVisible = false
+            setInputView(onCreateInputView())
+        }, LinearLayout.LayoutParams(dp(76), dp(40)))
+        panel.addView(controls)
+        return panel
+    }
+
+    private fun refreshVoicePanel() {
+        voiceStatusView?.text = voiceStatus
+        voiceTranscriptView?.text = voiceTranscript.ifBlank { if (currentLanguage.isArabic) "اضغط بدء وابدأ الكلام…" else "Tap start and speak…" }
+        voiceStartButton?.text = if (voiceIsListening) "■ إيقاف" else "● بدء الاستماع"
+    }
+
+    private fun startInlineVoice() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            voiceStatus = "يلزم السماح بالميكروفون من إعدادات التطبيق أولاً."
+            refreshVoicePanel()
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            voiceStatus = "خدمة التعرف على الكلام غير متاحة على الجهاز."
+            refreshVoicePanel()
+            return
+        }
+        voiceRecognizer?.destroy()
+        voiceRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { voiceStatus = "اتكلم الآن…"; refreshVoicePanel() }
+                override fun onBeginningOfSpeech() { voiceStatus = "جاري الاستماع"; refreshVoicePanel() }
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() { voiceIsListening = false; voiceStatus = "جاري معالجة الكلام…"; refreshVoicePanel() }
+                override fun onError(error: Int) {
+                    voiceIsListening = false
+                    voiceStatus = "لم يكتمل التعرف على الصوت. حاول مرة أخرى."
+                    refreshVoicePanel()
+                }
+                override fun onResults(results: Bundle?) {
+                    voiceIsListening = false
+                    voiceTranscript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    voiceStatus = if (voiceTranscript.isBlank()) "لم يتم التعرف على كلام." else "راجع النص ثم اضغط إدراج."
+                    refreshVoicePanel()
+                }
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    if (partial.isNotBlank()) { voiceTranscript = partial; refreshVoicePanel() }
+                }
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            })
+        }
+        val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentLanguage.localeTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, currentLanguage.localeTag)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        voiceTranscript = ""
+        voiceIsListening = true
+        voiceStatus = "جاري تشغيل الميكروفون…"
+        refreshVoicePanel()
         try {
-            startActivity(intent)
+            voiceRecognizer?.startListening(request)
         } catch (_: Exception) {
-            // The activity reports unavailable recognition providers to the user.
+            voiceIsListening = false
+            voiceStatus = "تعذر بدء الاستماع. حاول مرة أخرى."
+            refreshVoicePanel()
         }
+    }
+
+    private fun stopInlineVoice(cancel: Boolean) {
+        if (voiceIsListening) {
+            if (cancel) voiceRecognizer?.cancel() else voiceRecognizer?.stopListening()
+        }
+        voiceIsListening = false
+        if (cancel) {
+            voiceRecognizer?.destroy()
+            voiceRecognizer = null
+        }
+        refreshVoicePanel()
     }
 
     override fun onDestroy() {
         isDeleting = false
-        voiceInputConnection = null
         handler.removeCallbacks(deleteRunnable)
         activeTranslator?.close()
         activeTranslator = null
+        stopInlineVoice(cancel = true)
         suggestionViews.clear()
         try {
-            unregisterReceiver(voiceResultReceiver)
+            unregisterReceiver(layoutChangeReceiver)
         } catch (_: Exception) {
         }
         super.onDestroy()
