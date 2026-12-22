@@ -1131,7 +1131,7 @@ class LiquidGlassImeService : InputMethodService() {
             intArrayOf(0x667C7E82, 0x44565A60, 0x3324262A)
         ).apply {
             cornerRadius = radius
-            setStroke(dp(1), if (accent) 0x88FFFFFF else 0x55FFFFFF)
+            setStroke(dp(1), if (accent) 0x88FFFFFF.toInt() else 0x55FFFFFF.toInt())
         }
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
