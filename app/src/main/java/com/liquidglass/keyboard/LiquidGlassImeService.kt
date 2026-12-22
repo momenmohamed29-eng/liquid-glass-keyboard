@@ -146,20 +146,15 @@ class LiquidGlassImeService : InputMethodService() {
     private var isStickerPanelVisible = false
     private var isQuickSettingsVisible = false
     private var isClipboardPanelVisible = false
-    private var translationResult: String? = null
-    private var translationSourceText: String = ""
     private var translationDraft: String = ""
     private var translationSourceLanguage: String = "auto"
     private var translationTargetLanguage: String = "en"
     private var translationInputField: EditText? = null
-    private var translationOutputView: TextView? = null
     private var translationStatusView: TextView? = null
     private var translationStatusLabel: TextView? = null
     private var translationErrorNotified = false
     private var liveTranslationController: LiveTranslationController? = null
     private var translationInputConnection: InputConnection? = null
-    private var translationSourceWasSelection = false
-    private var translationReplaceLength = 0
     private var isTranslationPanelVisible = false
     private var isVoicePanelVisible = false
     private var voiceRecognitionController: VoiceRecognitionController? = null
@@ -866,7 +861,6 @@ class LiquidGlassImeService : InputMethodService() {
         }, LinearLayout.LayoutParams(dp(68), dp(38)))
         titleRow.addView(makeActionButton("×") {
             isQuickSettingsVisible = false
-            translationResult = null
             setInputView(onCreateInputView())
         }, LinearLayout.LayoutParams(dp(40), dp(38)))
         panel.addView(titleRow)
@@ -971,7 +965,6 @@ class LiquidGlassImeService : InputMethodService() {
         languageRow.addView(languageButton("×") {
             finishLiveTranslation()
             isTranslationPanelVisible = false
-            translationOutputView = null
             translationStatusView = null
             translationStatusLabel = null
             setInputView(onCreateInputView())
@@ -1010,7 +1003,6 @@ class LiquidGlassImeService : InputMethodService() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 translationDraft = s?.toString().orEmpty()
-                translationResult = null
                 translationStatusView?.apply {
                     text = if (translationDraft.isBlank()) "●" else "…"
                     setTextColor(if (translationDraft.isBlank()) 0xFFBFC5D0.toInt() else 0xFFFFD166.toInt())
@@ -1041,7 +1033,6 @@ class LiquidGlassImeService : InputMethodService() {
                 if (isTranslationPanelVisible && currentInputConnection === connection &&
                     translationInputConnection === connection
                 ) {
-                    translationResult = translated
                     translationStatusView?.apply {
                         text = "●"
                         setTextColor(0xFF70D6A2.toInt())
@@ -1115,42 +1106,12 @@ class LiquidGlassImeService : InputMethodService() {
 
     private fun clearLiveComposition() {
         liveTranslationController?.cancelPending()
-        translationResult = null
         runCatching { translationInputConnection?.setComposingText("", 1) }
     }
 
     private fun finishLiveTranslation() {
         liveTranslationController?.cancelPending()
         runCatching { translationInputConnection?.finishComposingText() }
-    }
-
-    private fun insertTranslationResult(translated: String) {
-        val connection = translationInputConnection
-        if (connection == null || currentInputConnection !== connection) {
-            showToolbarMessage("حقل الكتابة تغيّر. افتح الترجمة مرة أخرى.")
-            return
-        }
-        if (translationSourceWasSelection) {
-            val currentSelection = connection.getSelectedText(0)?.toString().orEmpty()
-            if (currentSelection != translationSourceText) {
-                showToolbarMessage("التحديد تغيّر. لن أستبدل نصًا غير مقصود.")
-                return
-            }
-        }
-        connection.commitText(translated, 1)
-        finishLiveTranslation()
-        translationResult = null
-        translationSourceText = ""
-        translationDraft = ""
-        translationInputField = null
-        translationOutputView = null
-        translationStatusView = null
-        translationStatusLabel = null
-        translationInputConnection = null
-        translationSourceWasSelection = false
-        translationReplaceLength = 0
-        isTranslationPanelVisible = false
-        setInputView(onCreateInputView())
     }
 
     private fun runToolbarAction(action: String) {
@@ -1170,15 +1131,12 @@ class LiquidGlassImeService : InputMethodService() {
                 val connection = currentInputConnection ?: return
                 val selected = connection.getSelectedText(0)?.toString().orEmpty()
                 translationInputConnection = connection
-                translationSourceWasSelection = selected.isNotBlank()
-                translationSourceText = if (translationSourceWasSelection) selected else ""
-                translationDraft = translationSourceText
+                translationDraft = selected
                 translationSourceLanguage = "auto"
                 val savedTarget = KeyboardPrefs.getTranslationTarget(this)
                 translationTargetLanguage = if (savedTarget == "auto") {
                     if (currentLanguage.isArabic) "en" else "ar"
                 } else savedTarget
-                translationReplaceLength = 0
                 translationResult = null
                 translationErrorNotified = false
                 isQuickSettingsVisible = false
@@ -1301,10 +1259,6 @@ class LiquidGlassImeService : InputMethodService() {
         }.onFailure {
             showToolbarMessage("تعذر فتح قائمة اللغات. حاول مرة أخرى.")
         }
-    }
-
-    private fun translateInKeyboard(source: String) {
-        requestLiveTranslation(source)
     }
 
     private fun isWordBoundary(value: String): Boolean =
