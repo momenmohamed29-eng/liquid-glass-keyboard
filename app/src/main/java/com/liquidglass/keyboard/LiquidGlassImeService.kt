@@ -50,8 +50,9 @@ class LiquidGlassImeService : InputMethodService() {
     }
     private var isShiftActive = false
     private var isCapsLock = false
-    private var isArabicLayout = false
     private var isSymbolsLayout = false
+    private val currentLanguage: KeyboardLanguage
+        get() = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
     private var isDeleting = false
     private var voiceInputConnection: InputConnection? = null
 
@@ -62,20 +63,6 @@ class LiquidGlassImeService : InputMethodService() {
             handler.postDelayed(this, 65L)
         }
     }
-
-    private val qwertyRows = listOf(
-        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
-        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
-        listOf("z", "x", "c", "v", "b", "n", "m")
-    )
-
-    // Arabic has no uppercase state, so its third row must not contain Shift.
-    // Nine letters leave proper room for the two utility keys on that row.
-    private val arabicRows = listOf(
-        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
-        listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"),
-        listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز")
-    )
 
     private val symbolRows = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
@@ -119,8 +106,13 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(3).toFloat()
         }
 
-        val langBtn = makeActionButton(if (isArabicLayout) "EN" else "عربي") {
-            isArabicLayout = !isArabicLayout
+        val langBtn = makeActionButton(currentLanguage.name.substringAfter("—", currentLanguage.name).trim().take(8)) {
+            val languages = KeyboardLanguages.all
+            val currentIndex = languages.indexOfFirst { it.id == currentLanguage.id }.coerceAtLeast(0)
+            val next = languages[(currentIndex + 1) % languages.size]
+            KeyboardPrefs.setLanguageId(this, next.id)
+            isShiftActive = false
+            isCapsLock = false
             isSymbolsLayout = false
             setInputView(onCreateInputView())
         }
@@ -152,11 +144,7 @@ class LiquidGlassImeService : InputMethodService() {
             )
         }
 
-        val activeRows = when {
-            isSymbolsLayout -> symbolRows
-            isArabicLayout -> arabicRows
-            else -> qwertyRows
-        }
+        val activeRows = if (isSymbolsLayout) symbolRows else currentLanguage.rows
 
         // Apply numeric-row and Arabic-digit preferences to the live keyboard.
         if (!isSymbolsLayout && KeyboardPrefs.isShowNumRow(this)) {
@@ -173,11 +161,10 @@ class LiquidGlassImeService : InputMethodService() {
             }
             val westernDigits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
             val arabicDigits = listOf("١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠")
-            val digits = if (isArabicLayout && KeyboardPrefs.isArabicDigits(this)) {
-                arabicDigits
-            } else {
-                westernDigits
-            }
+            val digits = if (
+                currentLanguage.isArabic &&
+                KeyboardPrefs.isArabicDigits(this, !currentLanguage.useWesternDigitsByDefault)
+            ) arabicDigits else westernDigits
             digits.forEach { digit ->
                 numberRow.addView(makeKeyButton(digit) {
                     currentInputConnection?.commitText(digit, 1)
@@ -200,12 +187,12 @@ class LiquidGlassImeService : InputMethodService() {
             }
 
             // Center the nine-key home row instead of stretching its keys.
-            if (rowIndex == 1 && !isSymbolsLayout && !isArabicLayout) {
+            if (rowIndex == 1 && !isSymbolsLayout && !currentLanguage.isArabic) {
                 rowLayout.addView(spacer(0), LinearLayout.LayoutParams(0, 1, 0.5f))
             }
 
             // Shift is meaningful only for English letters.
-            if (rowIndex == 2 && !isSymbolsLayout && !isArabicLayout) {
+            if (rowIndex == 2 && !isSymbolsLayout && !currentLanguage.isArabic) {
                 rowLayout.addView(makeUtilityKey(if (isCapsLock) "⇪" else "⇧") {
                     if (isShiftActive) {
                         isCapsLock = !isCapsLock
@@ -218,24 +205,24 @@ class LiquidGlassImeService : InputMethodService() {
             }
 
             row.forEach { key ->
-                val label = if (!isArabicLayout && !isSymbolsLayout && (isShiftActive || isCapsLock)) {
+                val label = if (!currentLanguage.isArabic && !isSymbolsLayout && (isShiftActive || isCapsLock)) {
                     key.uppercase()
                 } else key
                 rowLayout.addView(makeKeyButton(label) {
                     currentInputConnection?.commitText(label, 1)
-                    if (isShiftActive && !isCapsLock && !isArabicLayout) {
+                    if (isShiftActive && !isCapsLock && !currentLanguage.isArabic) {
                         isShiftActive = false
                         setInputView(onCreateInputView())
                     }
                 }, weightedKey(1f))
             }
 
-            if (rowIndex == 1 && !isSymbolsLayout && !isArabicLayout) {
+            if (rowIndex == 1 && !isSymbolsLayout && !currentLanguage.isArabic) {
                 rowLayout.addView(spacer(0), LinearLayout.LayoutParams(0, 1, 0.5f))
             }
 
             if (rowIndex == 2) {
-                if (isArabicLayout || isSymbolsLayout) {
+                if (currentLanguage.isArabic || isSymbolsLayout) {
                     rowLayout.addView(spacer(dp(5)))
                 } else {
                     // The trailing spacer is deliberately narrow and consistent.
@@ -275,7 +262,7 @@ class LiquidGlassImeService : InputMethodService() {
             ).apply { topMargin = dp(4) }
         }
 
-        val spaceBtn = makeKeyButton(if (isArabicLayout) "مسافة" else "Space") {
+        val spaceBtn = makeKeyButton(if (currentLanguage.isArabic) "مسافة" else "Space") {
             currentInputConnection?.commitText(" ", 1)
         }
         val enterLabel = when (currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
@@ -440,7 +427,7 @@ class LiquidGlassImeService : InputMethodService() {
     private fun launchVoiceInput() {
         voiceInputConnection = currentInputConnection
         val intent = Intent(this, VoiceInputActivity::class.java).apply {
-            putExtra(VoiceInputActivity.EXTRA_LANGUAGE, if (isArabicLayout) "ar-EG" else "en-US")
+            putExtra(VoiceInputActivity.EXTRA_LANGUAGE, currentLanguage.localeTag)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
