@@ -155,7 +155,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var translationReplaceLength = 0
     private var isTranslationPanelVisible = false
     private var isVoicePanelVisible = false
-    private var voiceRecognizer: SpeechRecognizer? = null
+    private var voiceRecognitionController: VoiceRecognitionController? = null
     private var voiceIsListening = false
     private var pendingVoiceStart = false
     private var needsInputViewRefresh = false
@@ -2052,98 +2052,82 @@ class LiquidGlassImeService : InputMethodService() {
             return
         }
         val connection = currentInputConnection ?: return
-        voiceRecognizer?.destroy()
+        voiceRecognitionController?.destroy()
         voiceInputConnection = connection
         voiceHasComposingText = false
         voiceStopRequested = false
         voiceTranscript = ""
         voiceIsListening = true
-        voiceRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
-            recognizer.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    showToolbarMessage("اتكلم الآن…")
-                }
-                override fun onBeginningOfSpeech() = Unit
-                override fun onRmsChanged(rmsdB: Float) = Unit
-                override fun onBufferReceived(buffer: ByteArray?) = Unit
-                override fun onEndOfSpeech() {
-                    showToolbarMessage("جاري معالجة الكلام…")
-                }
-                override fun onError(error: Int) {
-                    voiceIsListening = false
-                    voiceStopRequested = false
+
+        val controller = VoiceRecognitionController(this, object : VoiceRecognitionController.Listener {
+            override fun onReadyForSpeech() {
+                showToolbarMessage("اتكلم الآن…")
+            }
+
+            override fun onEndOfSpeech() {
+                showToolbarMessage("جاري معالجة الكلام…")
+            }
+
+            override fun onError() {
+                voiceIsListening = false
+                voiceStopRequested = false
+                if (voiceHasComposingText) voiceInputConnection?.finishComposingText()
+                voiceHasComposingText = false
+                voiceInputConnection = null
+                voiceRecognitionController = null
+                showToolbarMessage("تعذر التعرف على الكلام. حاول مرة أخرى.")
+            }
+
+            override fun onResults(results: List<String>) {
+                voiceIsListening = false
+                voiceStopRequested = false
+                val finalText = results.firstOrNull().orEmpty().trim()
+                if (finalText.isNotEmpty() && currentInputConnection === voiceInputConnection) {
+                    voiceInputConnection?.commitText(finalText, 1)
+                    showToolbarMessage("تم إدراج النص الصوتي.")
+                } else {
                     if (voiceHasComposingText) voiceInputConnection?.finishComposingText()
-                    voiceHasComposingText = false
-                    voiceInputConnection = null
-                    showToolbarMessage("تعذر التعرف على الكلام. حاول مرة أخرى.")
-                    voiceRecognizer?.destroy()
-                    voiceRecognizer = null
+                    showToolbarMessage("لم يتم التعرف على كلام.")
                 }
-                override fun onResults(results: Bundle?) {
-                    voiceIsListening = false
-                    voiceStopRequested = false
-                    val finalText = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull().orEmpty().trim()
-                    if (finalText.isNotEmpty() && currentInputConnection === voiceInputConnection) {
-                        voiceInputConnection?.commitText(finalText, 1)
-                        showToolbarMessage("تم إدراج النص الصوتي.")
-                    } else {
-                        if (voiceHasComposingText) voiceInputConnection?.finishComposingText()
-                        showToolbarMessage("لم يتم التعرف على كلام.")
-                    }
-                    voiceHasComposingText = false
-                    voiceInputConnection = null
-                    voiceRecognizer?.destroy()
-                    voiceRecognizer = null
+                voiceHasComposingText = false
+                voiceInputConnection = null
+                voiceRecognitionController = null
+            }
+
+            override fun onPartialResult(text: String) {
+                val partial = text.trim()
+                if (partial.isNotEmpty() && currentInputConnection === voiceInputConnection) {
+                    voiceTranscript = partial
+                    voiceHasComposingText = voiceInputConnection?.setComposingText(partial, 1) == true
                 }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull().orEmpty().trim()
-                    if (partial.isNotEmpty() && currentInputConnection === voiceInputConnection) {
-                        voiceTranscript = partial
-                        voiceHasComposingText = voiceInputConnection?.setComposingText(partial, 1) == true
-                    }
-                }
-                override fun onEvent(eventType: Int, params: Bundle?) = Unit
-            })
-        }
-        val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentLanguage.localeTag)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, currentLanguage.localeTag)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-        }
+            }
+        })
+        voiceRecognitionController = controller
         showToolbarMessage("الميكروفون يعمل…")
-        try {
-            voiceRecognizer?.startListening(request)
-        } catch (_: Exception) {
+        if (!controller.start(currentLanguage.localeTag)) {
             voiceIsListening = false
             voiceInputConnection = null
+            voiceRecognitionController = null
             showToolbarMessage("تعذر بدء الاستماع. حاول مرة أخرى.")
-            voiceRecognizer?.destroy()
-            voiceRecognizer = null
         }
     }
 
     private fun stopInlineVoice(cancel: Boolean) {
         if (cancel) {
-            if (voiceIsListening) voiceRecognizer?.cancel()
             if (voiceHasComposingText) voiceInputConnection?.setComposingText("", 1)
             voiceIsListening = false
             voiceStopRequested = false
             voiceHasComposingText = false
             voiceInputConnection = null
-            voiceRecognizer?.destroy()
-            voiceRecognizer = null
+            voiceRecognitionController?.cancel()
+            voiceRecognitionController = null
             return
         }
         if (voiceIsListening && !voiceStopRequested) {
             // Keep the composing region alive until the recognizer returns its
             // final result; otherwise the final phrase would be inserted twice.
             voiceStopRequested = true
-            voiceRecognizer?.stopListening()
+            voiceRecognitionController?.stopListening()
             showToolbarMessage("جاري إنهاء الإملاء…")
         }
     }
