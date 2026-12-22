@@ -892,10 +892,12 @@ class LiquidGlassImeService : InputMethodService() {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
         }
 
-        val saved = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
-            .getStringSet("items", emptySet())?.toList().orEmpty()
+        val snippetPrefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
+        val pinnedSnippets = snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet()
+        val saved = (snippetPrefs.getStringSet("items", emptySet()) ?: emptySet())
+            .sortedWith(compareByDescending<String> { it in pinnedSnippets }.thenBy { it })
         panel.addView(TextView(this).apply {
-            text = "النصوص المحفوظة — اضغط للإدراج واضغط مطولاً للحذف"
+            text = "النصوص المحفوظة — اضغط للإدراج، والنجمة للتثبيت، والضغط المطوّل للحذف"
             setTextColor(0xFFDDDDDF.toInt())
             textSize = 12f
             setPadding(dp(4), dp(8), dp(4), dp(4))
@@ -908,19 +910,32 @@ class LiquidGlassImeService : InputMethodService() {
                 setPadding(dp(4), dp(5), dp(4), dp(5))
             })
         } else {
-            saved.take(8).forEach { snippet ->
+            saved.take(12).forEach { snippet ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
                 val item = makeActionButton(snippet.take(90)) {
                     currentInputConnection?.commitText(snippet, 1)
                 }
                 item.setOnLongClickListener {
-                    val prefs = getSharedPreferences("mozera_saved_snippets", MODE_PRIVATE)
-                    val remaining = (prefs.getStringSet("items", emptySet()) ?: emptySet())
+                    val remaining = (snippetPrefs.getStringSet("items", emptySet()) ?: emptySet())
                         .toMutableSet().apply { remove(snippet) }
-                    prefs.edit().putStringSet("items", remaining).apply()
+                    val remainingPinned = (snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet())
+                        .toMutableSet().apply { remove(snippet) }
+                    snippetPrefs.edit().putStringSet("items", remaining)
+                        .putStringSet("pinned", remainingPinned).apply()
                     setInputView(onCreateInputView())
                     true
                 }
-                panel.addView(item, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)).apply {
+                row.addView(item, LinearLayout.LayoutParams(0, dp(40), 1f))
+                row.addView(makeActionButton(if (snippet in pinnedSnippets) "★" else "☆") {
+                    val updated = (snippetPrefs.getStringSet("pinned", emptySet()) ?: emptySet()).toMutableSet()
+                    if (!updated.add(snippet)) updated.remove(snippet)
+                    snippetPrefs.edit().putStringSet("pinned", updated).apply()
+                    setInputView(onCreateInputView())
+                }, LinearLayout.LayoutParams(dp(44), dp(40)).apply { leftMargin = dp(4) })
+                panel.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply {
                     topMargin = dp(3)
                 })
             }
@@ -997,7 +1012,8 @@ class LiquidGlassImeService : InputMethodService() {
             return
         }
         try {
-            val description = ClipDescription("MOZERA clipboard image", arrayOf("image/*"))
+            val mimeType = contentResolver.getType(uri) ?: "image/*"
+            val description = ClipDescription("MOZERA clipboard image", arrayOf(mimeType))
             val content = InputContentInfo(uri, description, null)
             val accepted = currentInputConnection?.commitContent(
                 content,
