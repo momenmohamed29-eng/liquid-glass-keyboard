@@ -198,7 +198,8 @@ class LiquidGlassImeService : InputMethodService() {
             )
         }
 
-        val activeRows = if (isSymbolsLayout) symbolRows else currentLanguage.rows
+        val activeRows = if (isSymbolsLayout) symbolRows else
+            KeyboardLanguages.rowsForStyle(currentLanguage, KeyboardPrefs.getKeyboardStyle(this))
 
         // Apply numeric-row and Arabic-digit preferences to the live keyboard.
         if (!isSymbolsLayout && KeyboardPrefs.isShowNumRow(this)) {
