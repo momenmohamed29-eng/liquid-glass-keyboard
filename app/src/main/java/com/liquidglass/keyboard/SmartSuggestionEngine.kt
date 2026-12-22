@@ -182,12 +182,11 @@ object SmartSuggestionEngine {
         // Candidate sources are not trusted to have pre-filtered their output.
         // Always match the live prefix here so a full dictionary can be safely
         // supplied by any provider (bundled, downloaded, or learned vocabulary).
-        val sourceWords = if (dictionaryCandidates.isNotEmpty()) {
-            dictionaryCandidates.asSequence()
-        } else {
-            (if (isArabic) arabicWords else englishWords).asSequence()
-        }
-        return sourceWords
+        // Keep the large frequency dictionary first, but always retain the
+        // bundled fallback. A stale/partial provider response must never blank
+        // suggestions that the offline lexicon can still provide.
+        val fallbackWords = if (isArabic) arabicWords else englishWords
+        return (dictionaryCandidates.asSequence() + fallbackWords.asSequence())
             .filter { normalize(it).startsWith(normalizedLastWord) && normalize(it) != normalizedLastWord }
             .distinctBy { normalize(it) }
             .take(3)
@@ -198,4 +197,6 @@ object SmartSuggestionEngine {
     private fun normalize(value: String): String = value.trim()
         .lowercase()
         .replace(Regex("[ًٌٍَُِّْـ]"), "")
+        .replace(Regex("[أإآٱ]"), "ا")
+        .replace('ى', 'ي')
 }
