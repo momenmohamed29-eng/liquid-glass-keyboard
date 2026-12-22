@@ -15,9 +15,9 @@ data class KeyboardLanguage(
 
 object KeyboardLanguages {
     private val arabicRows = listOf(
-        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
-        listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"),
-        listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز")
+        listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"),
+        listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط", "ة"),
+        listOf("ذ", "ئ", "ء", "ؤ", "ر", "لا", "ى", "و", "ز", "ظ")
     )
     private val qwerty = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
