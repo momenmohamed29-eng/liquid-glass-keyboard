@@ -528,6 +528,42 @@ class MainActivity : AppCompatActivity() {
             textSize = 11f
             setPadding(0, dp(3), 0, dp(7))
         })
+        val previewLanguage = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
+        val toolbarPreview = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = if (previewLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
+        fun previewToolbarIcon(resource: Int, description: String): ImageView =
+            ImageView(this).apply {
+                setImageResource(resource)
+                contentDescription = description
+                setColorFilter(textPrimary)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(7), dp(7), dp(7), dp(7))
+                background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 10, true)
+            }
+        toolbarPreview.addView(
+            previewToolbarIcon(R.drawable.ic_tool_settings, "الأدوات السريعة"),
+            LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginEnd = dp(4) }
+        )
+        toolbarPreview.addView(TextView(this).apply {
+            text = if (previewLanguage.isArabic) "اقتراحات ذكية" else "Smart suggestions"
+            setTextColor(textSecondary)
+            textSize = 11f
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+            marginStart = dp(4)
+            marginEnd = dp(4)
+        })
+        toolbarPreview.addView(
+            previewToolbarIcon(R.drawable.ic_tool_mic, "الإملاء الصوتي"),
+            LinearLayout.LayoutParams(dp(34), dp(32)).apply { marginStart = dp(4) }
+        )
+        panel.addView(toolbarPreview, fullWidth().apply { bottomMargin = dp(7) })
+
         val sample = TextView(this).apply {
             text = "اضغط على المفاتيح لتجربة شكل الكتابة هنا"
             setTextColor(textSecondary)
