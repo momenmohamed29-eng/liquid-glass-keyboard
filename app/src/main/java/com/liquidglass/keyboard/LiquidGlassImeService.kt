@@ -1845,8 +1845,9 @@ class LiquidGlassImeService : InputMethodService() {
                     currentItems, currentPinned, original, updatedText
                 )
                 val assignments = getSnippetFolderAssignments().toMutableMap()
+                val existingTargetFolder = assignments[updatedText]
                 val oldFolder = assignments.remove(original) ?: ClipboardFolderPolicy.DEFAULT_FOLDER
-                assignments[updatedText] = oldFolder
+                assignments[updatedText] = existingTargetFolder ?: oldFolder
                 prefs.edit().putStringSet("items", edited.items)
                     .putStringSet("pinned", edited.pinned)
                     .putStringSet("folder_assignments", ClipboardFolderPolicy.encodeAssignments(assignments)).apply()
