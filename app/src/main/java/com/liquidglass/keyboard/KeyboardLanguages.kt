@@ -16,10 +16,12 @@ data class KeyboardLanguage(
 object KeyboardLanguages {
     // MOZERA's single clean Arabic layout. Entries are stored in visual
     // right-to-left order; the service mirrors them into a physical LTR row.
+    // Gboard-style Arabic phone layout, not desktop Arabic-101/PC.
+    // Stored in Arabic reading order; the IME mirrors it for physical display.
     private val arabicRows = listOf(
         listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
-        listOf("ش", "س", "ي", "ب", "ل", "ت", "ن", "ا", "م", "ك", "ط"),
-        listOf("د", "ء", "ئ", "ؤ", "لا", "ى", "و", "ز", "ظ", "ة", "ذ")
+        listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"),
+        listOf("د", "ظ", "ز", "و", "ة", "ى", "ر", "ؤ", "ء", "ذ")
     )
     private val qwerty = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
