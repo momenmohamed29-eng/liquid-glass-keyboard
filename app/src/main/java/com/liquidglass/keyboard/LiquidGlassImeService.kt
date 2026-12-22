@@ -52,8 +52,10 @@ class LiquidGlassImeService : InputMethodService() {
     private val layoutChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_START_VOICE) {
+                pendingVoiceStart = true
                 isVoicePanelVisible = true
-                if (isInputViewShown) {
+                if (isInputViewShown && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    pendingVoiceStart = false
                     setInputView(onCreateInputView())
                     startInlineVoice()
                 }
@@ -63,6 +65,17 @@ class LiquidGlassImeService : InputMethodService() {
         }
     }
 
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        if (pendingVoiceStart && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            pendingVoiceStart = false
+            isVoicePanelVisible = true
+            handler.post {
+                setInputView(onCreateInputView())
+                startInlineVoice()
+            }
+        }
+    }
     override fun onCreate() {
         super.onCreate()
         val filter = IntentFilter().apply { addAction(ACTION_LAYOUT_CHANGED); addAction(ACTION_START_VOICE) }
@@ -85,6 +98,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var isVoicePanelVisible = false
     private var voiceRecognizer: SpeechRecognizer? = null
     private var voiceIsListening = false
+    private var pendingVoiceStart = false
     private var voiceTranscript = ""
     private var voiceStatus = "جاهز للاستماع"
     private var voiceStatusView: TextView? = null
