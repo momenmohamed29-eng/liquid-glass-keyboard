@@ -374,13 +374,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun translationModelCodes(): List<String> {
-        val preferred = listOf("ar", "en", "fr", "de", "es", "it", "pt", "ru", "ja", "zh", "hi", "tr", "nl", "pl", "uk", "id")
+        val preferred = listOf("ar", "en", "fr", "de", "es", "it", "pt", "ru", "ja", "zh", "hi", "tr", "nl", "pl", "uk", "id", "ko", "th", "vi", "el", "ro", "cs", "da", "fi", "no", "sv", "he", "bn", "ur")
         val supported = com.google.mlkit.nl.translate.TranslateLanguage.getAllLanguages().toSet()
         return preferred.filter { it in supported }
     }
 
     private fun showTranslationSettings() {
-        val values = arrayOf("auto", "ar", "en", "fr", "de", "es", "it", "pt", "ru", "ja", "zh", "hi", "tr")
+        val values = (listOf("auto") + translationModelCodes()).toTypedArray()
         val labels = values.map { code ->
             if (code == "auto") "تلقائي حسب لغة الكتابة"
             else java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale("ar"))
