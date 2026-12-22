@@ -25,6 +25,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.PopupWindow
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
@@ -67,6 +68,8 @@ class LiquidGlassImeService : InputMethodService() {
     private var isEmojiPanelVisible = false
     private var selectedEmojiCategory = "الوجوه"
     private var isStickerPanelVisible = false
+    private var isQuickSettingsVisible = false
+    private var translationResult: String? = null
     private val currentLanguage: KeyboardLanguage
         get() = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
     private var isDeleting = false
@@ -128,12 +131,13 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(3).toFloat()
         }
 
-        // Keep only the two fixed corner controls in the toolbar.
-        // RTL places Settings on the right and Microphone on the left;
-        // LTR mirrors them automatically.
-        topBar.addView(makeActionButton("⚙") {
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }, LinearLayout.LayoutParams(dp(44), dp(42)))
+        // Quick tools stay in one corner; microphone stays in the opposite corner.
+        // RTL mirrors the physical sides automatically for Arabic and English.
+        topBar.addView(makeActionButton("☷") {
+            isQuickSettingsVisible = !isQuickSettingsVisible
+            setInputView(onCreateInputView())
+        }.apply { contentDescription = "الإعدادات السريعة والأدوات" },
+            LinearLayout.LayoutParams(dp(44), dp(42)))
         topBar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val microphoneButton = makeActionButton("🎙") { launchVoiceInput() }.apply {
             textSize = 19f
@@ -170,6 +174,9 @@ class LiquidGlassImeService : InputMethodService() {
         suggestionStrip = suggestions
         root.addView(suggestionScroll)
 
+        if (isQuickSettingsVisible) {
+            root.addView(createQuickSettingsPanel())
+        }
         if (isEmojiPanelVisible) {
             root.addView(createEmojiPanel())
         } else if (isStickerPanelVisible) {
@@ -379,13 +386,17 @@ class LiquidGlassImeService : InputMethodService() {
             else switchPrimaryLanguage()
         }
         bottomRow.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        bottomRow.addView(emojiBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.85f))
-        bottomRow.addView(spacer(dp(4)))
-        bottomRow.addView(quickLanguageBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.85f))
-        bottomRow.addView(spacer(dp(4)))
+        bottomRow.addView(makeActionButton("‹") { switchPrimaryLanguage() }.apply {
+            contentDescription = "تغيير اللغة — الاتجاه الأيسر"
+        }, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
+        bottomRow.addView(emojiBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.8f))
+        bottomRow.addView(spacer(dp(3)))
         bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.5f))
-        bottomRow.addView(spacer(dp(4)))
-        bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f))
+        bottomRow.addView(spacer(dp(3)))
+        bottomRow.addView(enterBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        bottomRow.addView(makeActionButton("›") { switchPrimaryLanguage() }.apply {
+            contentDescription = "تغيير اللغة — الاتجاه الأيمن"
+        }, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
         if (!isEmojiPanelVisible) root.addView(bottomRow)
         updateSmartSuggestions()
 
@@ -592,6 +603,87 @@ class LiquidGlassImeService : InputMethodService() {
         else -> action
     }
 
+    private fun createQuickSettingsPanel(): View {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = glassPanelDrawable(dp(16), true)
+        }
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(this).apply {
+            text = "الأدوات السريعة"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        titleRow.addView(makeActionButton("×") {
+            isQuickSettingsVisible = false
+            translationResult = null
+            setInputView(onCreateInputView())
+        }, LinearLayout.LayoutParams(dp(40), dp(38)))
+        panel.addView(titleRow)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun addTool(label: String, icon: String, action: () -> Unit) {
+            actions.addView(makeActionButton("$icon\n$label", action).apply {
+                textSize = 11f
+                contentDescription = label
+            }, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(2)
+            })
+        }
+        addTool("ترجمة", "文") { runToolbarAction("translate") }
+        addTool("الحافظة", "▣") { runToolbarAction("clipboard") }
+        addTool("تعديل", "✎") { runToolbarAction("text_edit") }
+        addTool("المظهر", "⌘") {
+            val styles = arrayOf("Google", "iPhone", "Samsung")
+            val values = arrayOf("google", "ios", "samsung")
+            val selected = values.indexOf(KeyboardPrefs.getKeyboardStyle(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this).setTitle("نمط لوحة المفاتيح")
+                .setSingleChoiceItems(styles, selected) { dialog, which ->
+                    KeyboardPrefs.setKeyboardStyle(this, values[which])
+                    dialog.dismiss()
+                    setInputView(onCreateInputView())
+                }.setNegativeButton("إغلاق", null).show()
+        }
+        addTool("الإعدادات", "⚙") {
+            isQuickSettingsVisible = false
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        panel.addView(actions)
+        translationResult?.takeIf { it.isNotBlank() }?.let { translated ->
+            panel.addView(TextView(this).apply {
+                text = translated
+                setTextColor(Color.WHITE)
+                textSize = 16f
+                setPadding(dp(10), dp(10), dp(10), dp(6))
+                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                background = glassKeyDrawable(false, false)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(6)
+            })
+            val resultActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            resultActions.addView(makeActionButton("إدراج الترجمة") {
+                currentInputConnection?.commitText(translated, 1)
+                translationResult = null
+                setInputView(onCreateInputView())
+            }, LinearLayout.LayoutParams(0, dp(40), 1f))
+            resultActions.addView(makeActionButton("إغلاق") {
+                translationResult = null
+                setInputView(onCreateInputView())
+            }, LinearLayout.LayoutParams(dp(76), dp(40)))
+            panel.addView(resultActions)
+        }
+        return panel
+    }
+
     private fun runToolbarAction(action: String) {
         when (action) {
             "translate" -> {
@@ -648,22 +740,9 @@ class LiquidGlassImeService : InputMethodService() {
                 translator.translate(source)
                     .addOnSuccessListener { translated ->
                         if (activeTranslator !== translator) return@addOnSuccessListener
-                        val preview = android.widget.EditText(this).apply {
-                            setText(translated)
-                            setSelection(text.length)
-                            textSize = 18f
-                            setPadding(dp(14), dp(12), dp(14), dp(12))
-                            minLines = 2
-                            maxLines = 6
-                        }
-                        AlertDialog.Builder(this)
-                            .setTitle("الترجمة • MOZERA")
-                            .setView(preview)
-                            .setPositiveButton("إدراج الترجمة") { _, _ ->
-                                currentInputConnection?.commitText(preview.text.toString(), 1)
-                            }
-                            .setNegativeButton("إغلاق", null)
-                            .show()
+                        translationResult = translated
+                        isQuickSettingsVisible = true
+                        setInputView(onCreateInputView())
                     }
                     .addOnFailureListener {
                         showToolbarMessage("تعذرت الترجمة. تحقق من اتصال الإنترنت وحاول مجددًا.")
@@ -746,11 +825,77 @@ class LiquidGlassImeService : InputMethodService() {
                 }
                 false
             }
+            setOnLongClickListener {
+                showKeyAlternatives(this, text.toString())
+            }
             setOnClickListener {
                 vibrateKey()
                 onClick()
             }
         }
+    }
+
+    private fun showKeyAlternatives(anchor: View, key: String): Boolean {
+        val alternatives = when (key.lowercase()) {
+            "ا" -> listOf("أ", "إ", "آ", "ٱ", "ء")
+            "و" -> listOf("ؤ")
+            "ي" -> listOf("ى", "ئ", "ی")
+            "ه" -> listOf("ة", "ۀ")
+            "ك" -> listOf("ک")
+            "ة" -> listOf("ه", "ۀ")
+            "ء" -> listOf("أ", "ؤ", "ئ", "إ")
+            "ب" -> listOf("پ", "ٻ")
+            "ت" -> listOf("ة", "ث")
+            "ج" -> listOf("چ", "ژ")
+            "د" -> listOf("ذ")
+            "ر" -> listOf("ز", "ڑ")
+            "س" -> listOf("ش")
+            "ص" -> listOf("ض")
+            "ط" -> listOf("ظ")
+            "ع" -> listOf("غ")
+            "ف" -> listOf("ڤ")
+            "ق" -> listOf("ڨ")
+            "ك" -> listOf("گ")
+            "ن" -> listOf("ں")
+            "ح" -> listOf("خ")
+            "ث" -> listOf("ذ")
+            "ز" -> listOf("ژ")
+            "a" -> listOf("á", "à", "â", "ä", "ã", "å", "æ")
+            "e" -> listOf("é", "è", "ê", "ë")
+            "i" -> listOf("í", "ì", "î", "ï")
+            "o" -> listOf("ó", "ò", "ô", "ö", "õ", "ø")
+            "u" -> listOf("ú", "ù", "û", "ü")
+            "n" -> listOf("ñ")
+            "c" -> listOf("ç")
+            "s" -> listOf("ß", "š")
+            "y" -> listOf("ý", "ÿ")
+            else -> emptyList()
+        }.distinct()
+        if (alternatives.isEmpty()) return false
+        val choices = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = glassPanelDrawable(dp(14), true)
+        }
+        alternatives.forEach { alternative ->
+            choices.addView(makeActionButton(alternative) {
+                currentInputConnection?.commitText(alternative, 1)
+                (choices.parent as? PopupWindow)?.dismiss()
+            }, LinearLayout.LayoutParams(dp(42), dp(46)).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(2)
+            })
+        }
+        val popup = PopupWindow(choices, dp((alternatives.size * 46).coerceAtMost(360)), dp(56), true).apply {
+            isOutsideTouchable = true
+            elevation = dp(10).toFloat()
+        }
+        val location = IntArray(2)
+        anchor.getLocationOnScreen(location)
+        popup.showAtLocation(anchor, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0,
+            (location[1] - dp(58)).coerceAtLeast(dp(8)))
+        return true
     }
 
     // Layered gradients create a glass-like body, a soft top reflection,
