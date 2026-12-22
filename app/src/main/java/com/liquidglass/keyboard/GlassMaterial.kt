@@ -2,9 +2,17 @@ package com.liquidglass.keyboard
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RuntimeShader
+import android.os.Build
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
+import androidx.annotation.RequiresApi
 
 /**
  * Shared rendering primitives for every MOZERA glass surface.
@@ -51,7 +59,7 @@ internal object GlassMaterial {
             utility -> intArrayOf(0x38, 0x24, 0x12)
             else -> intArrayOf(0x28, 0x18, 0x0E)
         }
-        val base = GradientDrawable(
+        val fallbackBase = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             baseAlphas.map { color(context, Color.argb(it, 255, 255, 255)) }.toIntArray()
         ).apply {
@@ -63,6 +71,7 @@ internal object GlassMaterial {
             }
             setStroke(dp(context, 1), color(context, Color.argb(rimAlpha, 255, 255, 255)))
         }
+        val base = liquidBaseDrawable(context, radiusDp, pressed, utility, fallbackBase)
         val reflection = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
@@ -109,7 +118,7 @@ internal object GlassMaterial {
             emphasis -> intArrayOf(0x34, 0x20, 0x10)
             else -> intArrayOf(0x28, 0x18, 0x0E)
         }
-        val base = GradientDrawable(
+        val fallbackBase = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             baseAlphas.map { color(context, Color.argb(it, 255, 255, 255)) }.toIntArray()
         ).apply {
@@ -122,6 +131,7 @@ internal object GlassMaterial {
                 )
             )
         }
+        val base = liquidBaseDrawable(context, radiusDp, pressed, emphasis, fallbackBase)
         val sheen = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
@@ -170,6 +180,127 @@ internal object GlassMaterial {
             setStroke(dp(context, 1), color(context, Color.argb(0x24, 255, 255, 255)))
         }
         return LayerDrawable(arrayOf(base, sheen, rim))
+    }
+
+    private fun liquidBaseDrawable(
+        context: Context,
+        radiusDp: Int,
+        pressed: Boolean,
+        emphasis: Boolean,
+        fallback: GradientDrawable
+    ): Drawable {
+        if (Build.VERSION.SDK_INT < 33) return fallback
+        return runCatching {
+            Api33LiquidGlassDrawable(
+                context,
+                radiusDp,
+                pressed,
+                emphasis,
+                KeyboardPrefs.getGlassOpacity(context),
+                fallback
+            )
+        }.getOrDefault(fallback)
+    }
+
+    /**
+     * GPU-rendered glass body for Android 13+. This draws the lens body and edge lighting;
+     * actual backdrop blur remains the responsibility of the IME window/compositor.
+     * The fallback drawable is retained for software canvases and shader failures.
+     */
+    @RequiresApi(33)
+    private class Api33LiquidGlassDrawable(
+        context: Context,
+        private val radiusDp: Int,
+        private val pressed: Boolean,
+        private val emphasis: Boolean,
+        transparency: Int,
+        private val fallback: GradientDrawable
+    ) : Drawable() {
+        private val shader = RuntimeShader(
+            """
+            uniform float2 size;
+            uniform float radius;
+            uniform float press;
+            uniform float emphasis;
+            uniform float opacity;
+
+            float roundedBox(float2 p, float2 halfSize, float r) {
+                float2 q = abs(p) - halfSize + r;
+                return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+            }
+
+            half4 main(float2 p) {
+                float2 halfSize = size * 0.5;
+                float d = roundedBox(p - halfSize, halfSize, radius);
+                float mask = 1.0 - smoothstep(-0.85, 0.85, d);
+                if (mask <= 0.001) return half4(0.0);
+
+                float edge = 1.0 - smoothstep(0.15, 2.8, abs(d));
+                float innerEdge = exp(-pow((d + 3.0) / 1.7, 2.0));
+                float topGlint = exp(-pow((p.y - size.y * 0.16) / max(size.y * 0.13, 1.0), 2.0));
+                float sideGlint = exp(-pow((p.x - size.x * 0.22) / max(size.x * 0.30, 1.0), 2.0));
+
+                float body = (0.075 + 0.025 * emphasis + 0.055 * press) * opacity;
+                float rim = edge * (0.17 + 0.18 * press + 0.035 * emphasis);
+                float inner = innerEdge * (0.045 + 0.025 * press);
+                float glare = topGlint * (0.055 + 0.045 * press) + sideGlint * 0.018;
+                float a = clamp((body + rim + inner + glare) * mask, 0.0, 0.68);
+
+                // Neutral pearl glass: it borrows the scene's color instead of painting a solid key.
+                float3 pearl = mix(float3(0.86, 0.89, 0.93), float3(1.0, 1.0, 1.0), topGlint);
+                float3 rgb = pearl * a;
+                return half4(rgb, a);
+            }
+            """.trimIndent()
+        )
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = this@Api33LiquidGlassDrawable.shader }
+        private val density = context.resources.displayMetrics.density
+        private val radiusPx = radiusDp * density
+        private var drawableAlpha = 255
+        private var drawableColorFilter: android.graphics.ColorFilter? = null
+        private val glassOpacity = GlassMaterialMath.adjustedAlpha(255, transparency).coerceIn(0, 255) / 255f
+
+        override fun draw(canvas: Canvas) {
+            val bounds = bounds
+            val width = bounds.width().toFloat()
+            val height = bounds.height().toFloat()
+            if (width <= 0f || height <= 0f) return
+            if (!canvas.isHardwareAccelerated) {
+                fallback.setBounds(bounds)
+                fallback.alpha = drawableAlpha
+                fallback.colorFilter = drawableColorFilter
+                fallback.draw(canvas)
+                return
+            }
+            shader.setFloatUniform("size", width, height)
+            shader.setFloatUniform("radius", radiusPx.coerceAtMost(minOf(width, height) * 0.5f))
+            shader.setFloatUniform("press", if (pressed) 1f else 0f)
+            shader.setFloatUniform("emphasis", if (emphasis) 1f else 0f)
+            shader.setFloatUniform("opacity", glassOpacity)
+            paint.alpha = drawableAlpha
+            paint.colorFilter = drawableColorFilter
+            val save = canvas.save()
+            canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+            canvas.drawRect(0f, 0f, width, height, paint)
+            canvas.restoreToCount(save)
+        }
+
+        override fun onBoundsChange(bounds: Rect) {
+            fallback.setBounds(bounds)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            drawableAlpha = alpha.coerceIn(0, 255)
+            invalidateSelf()
+        }
+
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            drawableColorFilter = colorFilter
+            invalidateSelf()
+        }
+
+        @Suppress("DEPRECATION")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
     private fun dp(context: Context, value: Int): Int =
