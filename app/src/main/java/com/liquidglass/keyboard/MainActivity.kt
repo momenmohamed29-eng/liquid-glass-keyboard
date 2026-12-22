@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import java.io.File
+import java.io.FileOutputStream
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -209,14 +211,28 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_CLIPBOARD_IMAGE && resultCode == RESULT_OK) {
             val uri: Uri = data?.data ?: return
+            val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
+            val extension = when (mimeType.substringAfter('/').lowercase()) {
+                "jpeg", "jpg" -> ".jpg"
+                "png" -> ".png"
+                "webp" -> ".webp"
+                "gif" -> ".gif"
+                else -> ".img"
+            }
+            val imageDirectory = File(filesDir, "clipboard-images").apply { mkdirs() }
+            val imageFile = File(imageDirectory, "mozera_${System.currentTimeMillis()}$extension")
             try {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) {
-                // Some document providers grant a temporary read-only URI.
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(imageFile).use { output -> input.copyTo(output) }
+                } ?: throw IllegalStateException("تعذر فتح الصورة المختارة")
+            } catch (error: Exception) {
+                imageFile.delete()
+                android.widget.Toast.makeText(this, "تعذر حفظ الصورة: " + (error.localizedMessage ?: "خطأ"), android.widget.Toast.LENGTH_LONG).show()
+                return
             }
             val prefs = getSharedPreferences("mozera_smart_clipboard", MODE_PRIVATE)
             val images = (prefs.getStringSet("images", emptySet()) ?: emptySet()).toMutableSet()
-            images.add(uri.toString())
+            images.add(imageFile.name)
             prefs.edit().putStringSet("images", images).apply()
             sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
             android.widget.Toast.makeText(this, "تمت إضافة الصورة إلى الحافظة الذكية", android.widget.Toast.LENGTH_SHORT).show()
