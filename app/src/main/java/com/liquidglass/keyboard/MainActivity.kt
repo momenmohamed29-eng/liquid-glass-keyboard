@@ -135,6 +135,17 @@ class MainActivity : AppCompatActivity() {
         }
         // Backdrop blur is intentionally disabled in the IME to protect the host
         // app from full-screen blur; do not expose a non-functional blur slider.
+        appearance.addView(actionButton("نمط شكل المفاتيح", "◈") {
+            val values = arrayOf("google", "ios", "samsung")
+            val labels = arrayOf("Google — زجاج متوازن", "iOS — حواف ناعمة", "Samsung — مفاتيح أكثر تحديدًا")
+            val selected = values.indexOf(KeyboardPrefs.getKeyboardStyle(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this).setTitle("نمط شكل المفاتيح")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    KeyboardPrefs.setKeyboardStyle(this, values[which])
+                    notifyKeyboardSettingsChanged()
+                    dialog.dismiss()
+                }.setNegativeButton("إغلاق", null).show()
+        })
         appearance.addView(settingSwitch("إظهار صف الأرقام العلوي", KeyboardPrefs.isShowNumRow(this)) {
             KeyboardPrefs.setShowNumRow(this, it)
         })
@@ -533,7 +544,7 @@ class MainActivity : AppCompatActivity() {
         val countLabel = TextView(this).apply { setTextColor(textPrimary); textSize = 13f }
         content.addView(countLabel)
         val countSeek = SeekBar(this).apply {
-            max = 5
+            max = 6
             progress = KeyboardPrefs.getToolbarVisibleCount(this@MainActivity) - 2
         }
         countLabel.text = "عدد الأدوات الظاهرة: ${countSeek.progress + 2}"

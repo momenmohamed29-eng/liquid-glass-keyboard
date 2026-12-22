@@ -113,18 +113,20 @@ object KeyboardPrefs {
     }
 
     fun getToolbarVisibleCount(context: Context): Int =
-        prefs(context).getInt(KEY_TOOLBAR_VISIBLE_COUNT, 5).coerceIn(2, 7)
+        prefs(context).getInt(KEY_TOOLBAR_VISIBLE_COUNT, 5).coerceIn(2, 8)
 
     fun setToolbarVisibleCount(context: Context, count: Int) {
-        prefs(context).edit().putInt(KEY_TOOLBAR_VISIBLE_COUNT, count.coerceIn(2, 7)).apply()
+        prefs(context).edit().putInt(KEY_TOOLBAR_VISIBLE_COUNT, count.coerceIn(2, 8)).apply()
     }
 
-    // Keep a single supported layout until additional profiles are fully
-    // implemented and verified; old experimental values are ignored.
-    fun getKeyboardStyle(context: Context): String = "google"
+    // Visual profiles affect key shape and surface only, not letter order.
+    fun getKeyboardStyle(context: Context): String =
+        prefs(context).getString(KEY_KEYBOARD_STYLE, "google")
+            ?.takeIf { it in setOf("google", "ios", "samsung") } ?: "google"
 
     fun setKeyboardStyle(context: Context, style: String) {
-        prefs(context).edit().putString(KEY_KEYBOARD_STYLE, "google").apply()
+        val safeStyle = if (style in setOf("google", "ios", "samsung")) style else "google"
+        prefs(context).edit().putString(KEY_KEYBOARD_STYLE, safeStyle).apply()
     }
 
     fun setArabicDigits(context: Context, enabled: Boolean) {
