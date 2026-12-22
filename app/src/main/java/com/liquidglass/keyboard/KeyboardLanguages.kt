@@ -121,8 +121,10 @@ object KeyboardLanguages {
         return when (style) {
             "google" -> listOf(
                 listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج"),
-                listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ة"),
-                listOf("ظ", "ط", "ز", "ر", "ذ", "و", "ى", "لا", "ؤ", "ئ", "ء", "د")
+                // Keep alif directly beneath ha, matching the requested Google-style reference.
+                listOf("ش", "س", "ي", "ب", "ل", "ت", "ن", "ا", "م", "ك", "ة"),
+                // Arabic rows render right-to-left, so dal is first to place it at bottom-right.
+                listOf("د", "ء", "ئ", "ؤ", "لا", "ى", "و", "ز", "ظ", "ط", "ذ")
             )
             "ios" -> listOf(
                 listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"),
