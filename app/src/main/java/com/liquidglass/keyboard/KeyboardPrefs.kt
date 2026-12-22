@@ -77,7 +77,7 @@ object KeyboardPrefs {
         prefs(context).edit().putString(KEY_LANGUAGE_BUTTON_ACTION, if (action == "picker") "picker" else "switch").apply()
     }
 
-    // Spacebar can show the active language, a future brand mark, or stay visually blank.
+    // Spacebar shows the active language or stays visually blank; brand animation is retired.
     fun getSpacebarContent(context: Context): String =
         prefs(context).getString(KEY_SPACEBAR_CONTENT, "language")
             ?.takeIf { it == "hidden" } ?: "language"
