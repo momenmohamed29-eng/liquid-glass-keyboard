@@ -2037,9 +2037,13 @@ class LiquidGlassImeService : InputMethodService() {
     ) {
         private var selectedIndex = -1
         private var finished = false
+        private var releasePending = false
         private var pendingRawX = 0f
         private var pendingRawY = 0f
         private var layoutListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
+
+        private fun hasPopupLayout(): Boolean =
+            scrollView.width > 0 && options.all { it.width > 0 && it.height > 0 }
 
         private fun waitForPopupLayout(rawX: Float, rawY: Float) {
             pendingRawX = rawX
@@ -2052,9 +2056,10 @@ class LiquidGlassImeService : InputMethodService() {
                         removeLayoutListener()
                         return
                     }
-                    if (scrollView.width > 0 && options.all { it.width > 0 && it.height > 0 }) {
+                    if (hasPopupLayout()) {
                         removeLayoutListener()
                         selectAt(pendingRawX, pendingRawY)
+                        if (releasePending) completeFinish(commitSelection = true)
                     }
                 }
             }
@@ -2067,7 +2072,10 @@ class LiquidGlassImeService : InputMethodService() {
             } else {
                 layoutListener = null
                 scrollView.post {
-                    if (!finished && popup.isShowing) selectAt(pendingRawX, pendingRawY)
+                    if (!finished && popup.isShowing) {
+                        selectAt(pendingRawX, pendingRawY)
+                        if (releasePending && hasPopupLayout()) completeFinish(commitSelection = true)
+                    }
                 }
             }
         }
@@ -2118,7 +2126,21 @@ class LiquidGlassImeService : InputMethodService() {
 
         fun finish(commitSelection: Boolean) {
             if (finished) return
+            if (commitSelection && !hasPopupLayout()) {
+                // ACTION_UP can arrive in the same frame that the popup opens.
+                // Do not discard the finger's final position before its children
+                // are measurable; commit (or dismiss without a selection) after layout.
+                releasePending = true
+                waitForPopupLayout(pendingRawX, pendingRawY)
+                return
+            }
+            completeFinish(commitSelection)
+        }
+
+        private fun completeFinish(commitSelection: Boolean) {
+            if (finished) return
             finished = true
+            releasePending = false
             removeLayoutListener()
             val selected = options.getOrNull(selectedIndex)?.text?.toString()
             runCatching { popup.dismiss() }
