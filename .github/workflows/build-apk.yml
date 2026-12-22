@@ -1,7 +1,11 @@
 name: Build Debug APK
 
+# Give every commit its own concurrency group. GitHub otherwise allows
+# only one pending run per branch; a newer push cancels the older pending run.
+# The previous branch-wide group caused the "higher priority waiting request"
+# cancellation message even with cancel-in-progress disabled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 on:
