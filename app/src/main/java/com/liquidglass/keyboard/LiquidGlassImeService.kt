@@ -58,6 +58,14 @@ class LiquidGlassImeService : InputMethodService() {
         const val ACTION_START_VOICE = "com.liquidglass.keyboard.ACTION_START_VOICE"
     }
 
+    private val blurStateListener = java.util.function.Consumer<Boolean> { enabled ->
+        handler.post {
+            val imeWindow = getWindow()?.window ?: return@post
+            runCatching { imeWindow.setBackgroundBlurRadius(if (enabled) dp(42) else 0) }
+        }
+    }
+    private var blurListenerRegistered = false
+
     private val handler = Handler(Looper.getMainLooper())
     private val clipboardManager by lazy { getSystemService(CLIPBOARD_SERVICE) as ClipboardManager }
     private val clipboardChangeListener = ClipboardManager.OnPrimaryClipChangedListener {
@@ -119,6 +127,13 @@ class LiquidGlassImeService : InputMethodService() {
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(layoutChangeReceiver, filter)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                getSystemService(android.view.WindowManager::class.java)
+                    .addCrossWindowBlurEnabledListener(blurStateListener)
+                blurListenerRegistered = true
+            }
         }
     }
     private var isShiftActive = false
@@ -2239,6 +2254,13 @@ class LiquidGlassImeService : InputMethodService() {
         try {
             unregisterReceiver(layoutChangeReceiver)
         } catch (_: Exception) {
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurListenerRegistered) {
+            runCatching {
+                getSystemService(android.view.WindowManager::class.java)
+                    .removeCrossWindowBlurEnabledListener(blurStateListener)
+            }
+            blurListenerRegistered = false
         }
         super.onDestroy()
     }
