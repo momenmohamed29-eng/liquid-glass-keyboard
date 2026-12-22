@@ -54,6 +54,31 @@ internal object PersonalLexiconStore {
         }
     }
 
+    fun addWord(context: Context, value: String): Boolean {
+        val word = value.trim()
+        if (PersonalLexiconPolicy.classify(word, allowPersonalData = false) != PersonalEntryKind.WORD) return false
+        synchronized(lock) {
+            val entries = load(context)
+            entries[word] = PersonalEntry(word, PersonalEntryKind.WORD, maxOf(2, entries[word]?.count ?: 0))
+            cached = entries
+            persist(context, entries)
+        }
+        return true
+    }
+
+    fun entries(context: Context): List<PersonalEntry> = synchronized(lock) {
+        load(context).values.sortedWith(compareBy<PersonalEntry> { it.kind.name }.thenBy { it.value })
+    }
+
+    fun remove(context: Context, value: String) {
+        synchronized(lock) {
+            val entries = load(context)
+            entries.remove(value)
+            cached = entries
+            persist(context, entries)
+        }
+    }
+
     fun clear(context: Context) {
         synchronized(lock) {
             cached = mutableMapOf()
