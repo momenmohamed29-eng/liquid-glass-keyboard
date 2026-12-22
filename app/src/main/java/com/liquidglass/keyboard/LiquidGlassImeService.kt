@@ -329,7 +329,7 @@ class LiquidGlassImeService : InputMethodService() {
             ) arabicDigits else westernDigits
             digits.forEach { digit ->
                 numberRow.addView(makeKeyButton(digit) {
-                    currentInputConnection?.commitText(digit, 1)
+                    commitKeyboardText(digit)
                 }, weightedKey(1f))
             }
             keysContainer.addView(numberRow)
@@ -1742,7 +1742,7 @@ class LiquidGlassImeService : InputMethodService() {
         lateinit var popup: PopupWindow
         alternatives.forEach { alternative ->
             choices.addView(makeActionButton(alternative) {
-                currentInputConnection?.commitText(alternative, 1)
+                commitKeyboardText(alternative)
                 popup.dismiss()
             }, LinearLayout.LayoutParams(dp(42), dp(46)).apply {
                 leftMargin = dp(2)
