@@ -598,7 +598,7 @@ class LiquidGlassImeService : InputMethodService() {
             isClickable = true
             isFocusable = true
             setOnTouchListener { view, event ->
-                if (!KeyboardPrefs.isReducedMotionEnabled(this)) {
+                if (!KeyboardPrefs.isReducedMotionEnabled(this@LiquidGlassImeService)) {
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
                             view.background = glassKeyDrawable(utility, true)
