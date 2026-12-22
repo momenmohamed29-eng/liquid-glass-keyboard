@@ -220,6 +220,7 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putStringSet("images", images).apply()
             sendBroadcast(Intent(LiquidGlassImeService.ACTION_LAYOUT_CHANGED).setPackage(packageName))
             android.widget.Toast.makeText(this, "تمت إضافة الصورة إلى الحافظة الذكية", android.widget.Toast.LENGTH_SHORT).show()
+            if (intent.getBooleanExtra("pick_clipboard_image", false)) finish()
         }
     }
 
