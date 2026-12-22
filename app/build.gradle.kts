@@ -46,7 +46,7 @@ android.sourceSets.getByName("main").assets.srcDir(mozeraDictionaryAssets)
 val prepareMozeraDictionaries by tasks.registering {
     outputs.dir(mozeraDictionaryAssets)
     doLast {
-        val outputDir = mozeraDictionaryAssets.get().asFile
+        val outputDir = File(mozeraDictionaryAssets.get().asFile, "dictionary")
         outputDir.mkdirs()
         val sources = listOf(
             "ar_words.txt" to "https://raw.githubusercontent.com/wasi-master/wmkeyboard-data/master/data/ar/ar_full.txt.gz",
