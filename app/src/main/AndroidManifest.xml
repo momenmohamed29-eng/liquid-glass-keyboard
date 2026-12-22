@@ -13,6 +13,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="MOZERA Keyboard"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LiquidGlass">
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -22,13 +29,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/clipboard_file_paths" />
         </provider>
-
-        android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:label="MOZERA Keyboard"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:supportsRtl="true"
-        android:theme="@style/Theme.LiquidGlass">
 
         <activity
             android:name=".MainActivity"
