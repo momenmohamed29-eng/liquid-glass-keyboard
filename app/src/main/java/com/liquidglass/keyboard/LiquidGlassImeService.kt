@@ -1765,6 +1765,9 @@ class LiquidGlassImeService : InputMethodService() {
                         handler.removeCallbacks(longPressAction)
                         view.isPressed = false
                         if (longPressTriggered) {
+                            // Include the final finger position; ACTION_UP may be the first
+                            // event received over an alternative after the last MOVE.
+                            alternativePopup?.selectAt(event.rawX, event.rawY)
                             alternativePopup?.finish(commitSelection = true)
                             alternativePopup = null
                         } else {
