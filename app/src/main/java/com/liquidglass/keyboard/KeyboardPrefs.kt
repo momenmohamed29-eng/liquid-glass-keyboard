@@ -199,19 +199,12 @@ object KeyboardPrefs {
     }
 
     /** auto follows the opposite typing language; other values are fixed ML Kit targets. */
-    private val translationTargets = setOf(
-        "auto", "ar", "en", "fr", "de", "es", "it", "pt", "ru",
-        "ja", "zh", "hi", "tr", "nl", "pl", "uk", "id", "ko",
-        "th", "vi", "el", "ro", "cs", "da", "fi", "no", "sv",
-        "he", "bn", "ur"
-    )
-
     fun getTranslationTarget(context: Context): String =
         prefs(context).getString(KEY_TRANSLATION_TARGET, "auto")
-            ?.takeIf { it in translationTargets } ?: "auto"
+            ?.takeIf { it == "auto" || it.matches(Regex("[a-z]{2,3}")) } ?: "auto"
 
     fun setTranslationTarget(context: Context, target: String) {
-        val safeTarget = if (target in translationTargets) target else "auto"
+        val safeTarget = target.takeIf { it == "auto" || it.matches(Regex("[a-z]{2,3}")) } ?: "auto"
         prefs(context).edit().putString(KEY_TRANSLATION_TARGET, safeTarget).apply()
     }
 
