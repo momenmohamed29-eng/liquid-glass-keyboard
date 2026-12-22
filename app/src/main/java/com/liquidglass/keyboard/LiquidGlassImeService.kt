@@ -704,6 +704,7 @@ class LiquidGlassImeService : InputMethodService() {
         "text_edit" -> "✂"
         "voice" -> "🎤"
         "settings" -> "⚙"
+        "save_snippet" -> "▤"
         else -> "•"
     }
 
@@ -715,6 +716,7 @@ class LiquidGlassImeService : InputMethodService() {
         "text_edit" -> "تعديل النص"
         "voice" -> "إملاء صوتي"
         "settings" -> "الإعدادات"
+        "save_snippet" -> "حفظ المحدد"
         else -> action
     }
 
@@ -741,28 +743,32 @@ class LiquidGlassImeService : InputMethodService() {
         }, LinearLayout.LayoutParams(dp(40), dp(38)))
         panel.addView(titleRow)
 
+        val actionScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }
-        fun addTool(label: String, icon: String, action: () -> Unit) {
-            actions.addView(makeActionButton("$icon\n$label", action).apply {
+        val visibleActions = KeyboardPrefs.getToolbarActions(this)
+            .take(KeyboardPrefs.getToolbarVisibleCount(this))
+        visibleActions.forEach { action ->
+            val label = toolbarLabel(action)
+            actions.addView(makeActionButton(toolbarIcon(action) + "\\n" + label) {
+                runToolbarAction(action)
+            }.apply {
                 textSize = 11f
                 contentDescription = label
-            }, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+            }, LinearLayout.LayoutParams(dp(76), dp(58)).apply {
                 leftMargin = dp(2)
                 rightMargin = dp(2)
             })
         }
-        addTool("ترجمة", "文") { runToolbarAction("translate") }
-        addTool("الحافظة", "▣") { runToolbarAction("clipboard") }
-        addTool("تعديل", "✎") { runToolbarAction("text_edit") }
-        addTool("حفظ المحدد", "▤") { saveSelectedSnippet() }
-        addTool("الإعدادات", "⚙") {
-            isQuickSettingsVisible = false
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-        panel.addView(actions)
+        actionScroll.addView(actions)
+        panel.addView(actionScroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(62)
+        ))
         translationResult?.takeIf { it.isNotBlank() }?.let { translated ->
             panel.addView(TextView(this).apply {
                 text = translated
@@ -792,6 +798,10 @@ class LiquidGlassImeService : InputMethodService() {
     private fun runToolbarAction(action: String) {
         when (action) {
             "translate" -> {
+                if (!KeyboardPrefs.isTranslationEnabled(this)) {
+                    showToolbarMessage("الترجمة متوقفة. فعّلها من إعدادات MOZERA.")
+                    return
+                }
                 val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
                 val text = if (selected.isNotBlank()) selected else
                     currentInputConnection?.getTextBeforeCursor(500, 0)?.toString().orEmpty()
@@ -818,7 +828,11 @@ class LiquidGlassImeService : InputMethodService() {
             }
             "text_edit" -> showTextEditDialog()
             "voice" -> launchVoiceInput()
-            "settings" -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "settings" -> {
+                isQuickSettingsVisible = false
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            "save_snippet" -> saveSelectedSnippet()
         }
     }
 
@@ -828,7 +842,17 @@ class LiquidGlassImeService : InputMethodService() {
         // Detect the actual source script, even when the selected keyboard language differs.
         val sourceIsArabic = source.any { Character.UnicodeBlock.of(it) == Character.UnicodeBlock.ARABIC }
         val sourceLanguage = if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ARABIC else com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
-        val targetLanguage = if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH else com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
+        val configuredTarget = KeyboardPrefs.getTranslationTarget(this)
+        val targetLanguage = when (configuredTarget) {
+            "ar" -> com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
+            "en" -> com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
+            else -> if (sourceIsArabic) com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
+                else com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
+        }
+        if (sourceLanguage == targetLanguage) {
+            showToolbarMessage("النص بالفعل باللغة المستهدفة. غيّر اتجاه الترجمة من الإعدادات.")
+            return
+        }
         activeTranslator?.close()
         val translator = Translation.getClient(
             TranslatorOptions.Builder()
@@ -1429,6 +1453,10 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun launchVoiceInput() {
+        if (!KeyboardPrefs.isVoiceEnabled(this)) {
+            showToolbarMessage("الإملاء الصوتي متوقف من الإعدادات.")
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             isVoicePanelVisible = true
             voiceStatus = "هنطلب إذن الميكروفون من نافذة النظام مرة واحدة."
