@@ -584,7 +584,7 @@ class LiquidGlassImeService : InputMethodService() {
         panel.addView(TextView(this).apply {
             text = "اضغط لإدراج الإيموجي • اضغط مطولًا لإضافته أو إزالته من المفضلة"
             textSize = 10f
-            setTextColor(0xFFB8C6D8.toInt())
+            setTextColor(0xFFE0E1E4.toInt())
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(2))
         })
@@ -1067,7 +1067,7 @@ class LiquidGlassImeService : InputMethodService() {
         val outline = GradientDrawable().apply {
             cornerRadius = radius
             setColor(Color.TRANSPARENT)
-            setStroke(dp(1), 0x338FE0FF)
+            setStroke(dp(1), 0x33FFFFFF)
         }
         return LayerDrawable(arrayOf(base, sheen, outline))
     }
@@ -1076,7 +1076,7 @@ class LiquidGlassImeService : InputMethodService() {
         TextView(this).apply {
             this.text = text
             textSize = 13f
-            setTextColor(0xFFE6F4FF.toInt())
+            setTextColor(0xFFF4F4F5.toInt())
             gravity = Gravity.CENTER
             includeFontPadding = false
             minWidth = 0
@@ -1173,7 +1173,7 @@ class LiquidGlassImeService : InputMethodService() {
         panel.addView(header)
         voiceStatusView = TextView(this).apply {
             text = voiceStatus
-            setTextColor(0xFF8ED8FF.toInt())
+            setTextColor(0xFFE2E3E5.toInt())
             textSize = 12f
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
