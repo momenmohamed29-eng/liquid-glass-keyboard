@@ -561,6 +561,7 @@ class MainActivity : AppCompatActivity() {
         "text_edit" -> "تعديل النص"
         "voice" -> "الإملاء الصوتي"
         "settings" -> "الإعدادات"
+        "save_snippet" -> "حفظ النص المحدد"
         else -> action
     }
 
