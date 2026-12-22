@@ -544,7 +544,12 @@ class LiquidGlassImeService : InputMethodService() {
         bottomRow.addView(spaceBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 3.2f))
         bottomRow.addView(commaButton, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
         bottomRow.addView(periodButton, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
-        bottomRow.addView(enterBtn, LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT))
+        bottomRow.addView(
+            enterBtn,
+            LinearLayout.LayoutParams(dp(58), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                marginStart = dp(5)
+            }
+        )
         if (!isEmojiPanelVisible) root.addView(bottomRow)
         updateSmartSuggestions()
 
