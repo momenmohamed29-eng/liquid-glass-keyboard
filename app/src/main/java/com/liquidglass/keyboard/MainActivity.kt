@@ -41,18 +41,17 @@ class MainActivity : AppCompatActivity() {
     private var livePreviewLanguageId: String? = null
     private var livePreviewHasInput = false
     companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742; private const val REQUEST_MIC_SETTINGS = 743 }
-    private val ink = Color.rgb(39, 21, 34)
-    private val textPrimary = Color.rgb(245, 248, 255)
-    private val textSecondary = Color.rgb(183, 185, 190)
-    private val line = Color.argb(88, 255, 255, 255)
-    private val accent = Color.rgb(255, 65, 83)
+    private val textPrimary by lazy(LazyThreadSafetyMode.NONE) { getColor(R.color.mozera_text_primary) }
+    private val textSecondary by lazy(LazyThreadSafetyMode.NONE) { getColor(R.color.mozera_text_secondary) }
+    private val line by lazy(LazyThreadSafetyMode.NONE) { Color.argb(72, 255, 255, 255) }
+    private val accent by lazy(LazyThreadSafetyMode.NONE) { getColor(R.color.mozera_accent) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val scroll = ScrollView(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(91, 43, 65), Color.rgb(49, 34, 61), Color.rgb(72, 37, 58))
+                intArrayOf(getColor(R.color.mozera_wine), getColor(R.color.mozera_plum), getColor(R.color.mozera_wine_deep))
             )
             isFillViewport = true
             clipToPadding = false
@@ -69,28 +68,61 @@ class MainActivity : AppCompatActivity() {
             background = cardBackground(26, true)
             elevation = dp(5).toFloat()
         }
-        hero.addView(TextView(this).apply {
-            text = "MOZERA"
-            setTextColor(textPrimary)
-            textSize = 29f
-            letterSpacing = 0.12f
-            setTypeface(typeface, Typeface.BOLD)
+        val brandHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val logoFrame = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.argb(34, 255, 255, 255))
+                setStroke(dp(1), line)
+            }
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_mozera_foreground)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                contentDescription = "شعار MOZERA"
+            }, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER))
+        }
+        brandHeader.addView(logoFrame, LinearLayout.LayoutParams(dp(68), dp(68)).apply {
+            marginEnd = dp(14)
         })
+        val brandCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = "MOZERA"
+                setTextColor(textPrimary)
+                textSize = 27f
+                letterSpacing = 0.13f
+                setTypeface(typeface, Typeface.BOLD)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "AI KEYBOARD  •  LIQUID GLASS"
+                setTextColor(getColor(R.color.mozera_glass_edge))
+                textSize = 9f
+                letterSpacing = 0.12f
+                setPadding(0, dp(4), 0, 0)
+            })
+        }
+        brandHeader.addView(brandCopy, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        hero.addView(brandHeader, fullWidth())
         hero.addView(TextView(this).apply {
-            text = "KEYBOARD SETTINGS"
-            setTextColor(Color.rgb(198, 200, 205))
-            textSize = 10f
-            letterSpacing = 0.18f
-            setPadding(0, dp(3), 0, dp(10))
+            text = "كتابة أذكى. تحكّم أكثر."
+            setTextColor(textPrimary)
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(16), 0, dp(5))
         })
         hero.addView(TextView(this).apply {
             text = "تحكم في تجربة الكتابة والمظهر واللغات والأدوات من مكان واحد."
             setTextColor(textSecondary)
-            textSize = 14f
+            textSize = 13f
         })
         hero.addView(TextView(this).apply {
             text = "اللغة النشطة: ${activeLanguage.name}  •  MOZERA 2.1"
-            setTextColor(Color.rgb(218, 220, 224))
+            setTextColor(getColor(R.color.mozera_glass_highlight))
             textSize = 12f
             setPadding(0, dp(14), 0, 0)
         })
@@ -109,7 +141,7 @@ class MainActivity : AppCompatActivity() {
         val language = section("اللغات والتخطيط", "إدارة لغة الكتابة وسلوك مفاتيح التبديل")
         val languageStatus = TextView(this).apply {
             text = "لغة الكتابة الحالية: ${activeLanguage.name}"
-            setTextColor(Color.rgb(210, 212, 216))
+            setTextColor(getColor(R.color.mozera_text_secondary))
             textSize = 14f
             setPadding(dp(2), dp(4), dp(2), dp(12))
         }
@@ -269,7 +301,7 @@ class MainActivity : AppCompatActivity() {
         identity.addView(infoRow("التصميم", "واجهة داكنة هادئة، تباين واضح، وحركة أقل أثناء الكتابة."))
         identity.addView(actionButton("اختيار أيقونة التطبيق", "◈") {
             val styles = AppIconManager.IconStyle.entries
-            val labels = arrayOf("Liquid Glass", "Dark", "Neon")
+            val labels = arrayOf("Glass", "Dark", "Wine Accent")
             val selected = AppIconManager.currentIcon(this).ordinal
             AlertDialog.Builder(this).setTitle("أيقونة MOZERA")
                 .setSingleChoiceItems(labels, selected) { dialog, which ->
@@ -293,7 +325,7 @@ class MainActivity : AppCompatActivity() {
             text = "⌨  معاينة"
             isAllCaps = false
             textSize = 13f
-            setTextColor(Color.WHITE)
+            setTextColor(textPrimary)
             background = GlassMaterial.surfaceStateDrawable(this@MainActivity, 28, true)
             elevation = dp(12).toFloat()
             setPadding(dp(18), dp(8), dp(18), dp(8))
@@ -609,8 +641,8 @@ class MainActivity : AppCompatActivity() {
             if (language.isArabic) "اقتراحات ذكية" else "Smart suggestions"
         val keyHeight = (KeyboardPrefs.getKeyHeightDp(this) * 0.58f).toInt().coerceIn(27, 43)
         val opacity = KeyboardPrefs.getGlassOpacity(this)
-        val tint = Color.argb((opacity * 1.65f).toInt().coerceIn(28, 165), 230, 226, 238)
-        val toolbarTint = Color.argb((opacity * 1.4f).toInt().coerceIn(24, 140), 230, 226, 238)
+        val tint = Color.argb((opacity * 1.65f).toInt().coerceIn(28, 165), 241, 238, 243)
+        val toolbarTint = Color.argb((opacity * 1.4f).toInt().coerceIn(24, 140), 241, 238, 243)
         for (index in 0 until (livePreviewToolbar?.childCount ?: 0)) {
             livePreviewToolbar?.getChildAt(index)?.backgroundTintList =
                 android.content.res.ColorStateList.valueOf(toolbarTint)
@@ -876,7 +908,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), dp(8), dp(4), dp(10))
             addView(TextView(this@MainActivity).apply {
                 text = title
-                setTextColor(Color.rgb(220, 222, 226))
+                setTextColor(getColor(R.color.mozera_glass_highlight))
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
             })
@@ -939,7 +971,7 @@ class MainActivity : AppCompatActivity() {
         val seek = SeekBar(this).apply {
             this.max = max - min
             progress = (value - min).coerceIn(0, this.max)
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(196, 199, 204))
+            progressTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.mozera_glass_edge))
             thumbTintList = android.content.res.ColorStateList.valueOf(accent)
         }
         fun refresh(progress: Int) { title.text = "$label  •  ${progress + min}$suffix" }
