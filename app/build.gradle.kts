@@ -65,45 +65,58 @@ val prepareMozeraDictionaries = tasks.register("prepareMozeraDictionaries") {
     doLast {
         val outputDir = File(mozeraDictionaryAssets.get().asFile, "dictionary")
         outputDir.mkdirs()
+        // Two independent hosting paths per language. The preferred compressed
+        // WM Keyboard mirror is fast; the upstream FrequencyWords text file is
+        // the failover if the mirror or gzip asset is unavailable.
         val sources = listOf(
-            "ar_words.txt" to "https://raw.githubusercontent.com/wasi-master/wmkeyboard-data/master/data/ar/ar_full.txt.gz",
-            "en_words.txt" to "https://raw.githubusercontent.com/wasi-master/wmkeyboard-data/master/data/en/en_full.txt.gz"
+            "ar_words.txt" to listOf(
+                "https://raw.githubusercontent.com/wasi-master/wmkeyboard-data/master/data/ar/ar_full.txt.gz",
+                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt"
+            ),
+            "en_words.txt" to listOf(
+                "https://raw.githubusercontent.com/wasi-master/wmkeyboard-data/master/data/en/en_full.txt.gz",
+                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt"
+            )
         )
-        sources.forEach { (outputName, sourceUrl) ->
+        sources.forEach { (outputName, sourceUrls) ->
             val outputFile = File(outputDir, outputName)
             if (!outputFile.exists() || outputFile.length() == 0L) {
                 val temporaryFile = File(outputDir, "$outputName.tmp")
                 var downloaded = false
                 var lastFailure: Exception? = null
-                for (attempt in 1..3) {
-                    try {
-                        temporaryFile.delete()
-                        URL(sourceUrl).openConnection().apply {
-                            connectTimeout = 20_000
-                            readTimeout = 90_000
-                        }.getInputStream().use { raw ->
-                            GZIPInputStream(raw).bufferedReader(Charsets.UTF_8).useLines { lines ->
-                                temporaryFile.bufferedWriter(Charsets.UTF_8).use { writer ->
-                                    lines.take(50_000).forEach { line ->
-                                        val word = line.substringBefore(' ').trim()
-                                        if (word.isNotEmpty() && word.any { it.isLetter() }) {
-                                            writer.append(word)
-                                            writer.newLine()
+                for (sourceUrl in sourceUrls) {
+                    if (downloaded) break
+                    for (attempt in 1..2) {
+                        try {
+                            temporaryFile.delete()
+                            URL(sourceUrl).openConnection().apply {
+                                connectTimeout = 20_000
+                                readTimeout = 90_000
+                            }.getInputStream().use { raw ->
+                                val decoded = if (sourceUrl.endsWith(".gz")) GZIPInputStream(raw) else raw
+                                decoded.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                                    temporaryFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+                                        lines.take(50_000).forEach { line ->
+                                            val word = line.substringBefore(' ').trim()
+                                            if (word.isNotEmpty() && word.any { it.isLetter() }) {
+                                                writer.append(word)
+                                                writer.newLine()
+                                            }
                                         }
                                     }
                                 }
                             }
+                            downloaded = temporaryFile.exists() && temporaryFile.length() > 0L
+                            if (downloaded) break
+                        } catch (failure: Exception) {
+                            lastFailure = failure
+                            temporaryFile.delete()
+                            if (attempt < 2) Thread.sleep(attempt * 3_000L)
                         }
-                        downloaded = temporaryFile.exists() && temporaryFile.length() > 0L
-                        if (downloaded) break
-                    } catch (failure: Exception) {
-                        lastFailure = failure
-                        temporaryFile.delete()
-                        if (attempt < 3) Thread.sleep(attempt * 5_000L)
                     }
                 }
                 check(downloaded) {
-                    "Unable to download $outputName after 3 attempts: ${lastFailure?.message ?: "empty download"}"
+                    "Unable to download $outputName from all configured sources: ${lastFailure?.message ?: "empty download"}"
                 }
                 if (!temporaryFile.renameTo(outputFile)) {
                     temporaryFile.copyTo(outputFile, overwrite = true)
