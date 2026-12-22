@@ -43,12 +43,19 @@ import android.text.InputType
 
 class LiquidGlassImeService : InputMethodService() {
 
-    companion object { const val ACTION_LAYOUT_CHANGED = "com.liquidglass.keyboard.ACTION_LAYOUT_CHANGED" }
+    companion object {
+        const val ACTION_LAYOUT_CHANGED = "com.liquidglass.keyboard.ACTION_LAYOUT_CHANGED"
+        const val ACTION_START_VOICE = "com.liquidglass.keyboard.ACTION_START_VOICE"
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val layoutChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_LAYOUT_CHANGED && isInputViewShown) {
+            if (intent?.action == ACTION_START_VOICE && isInputViewShown) {
+                isVoicePanelVisible = true
+                setInputView(onCreateInputView())
+                startInlineVoice()
+            } else if (intent?.action == ACTION_LAYOUT_CHANGED && isInputViewShown) {
                 setInputView(onCreateInputView())
             }
         }
@@ -56,7 +63,7 @@ class LiquidGlassImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        val filter = IntentFilter(ACTION_LAYOUT_CHANGED)
+        val filter = IntentFilter().apply { addAction(ACTION_LAYOUT_CHANGED); addAction(ACTION_START_VOICE) }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(layoutChangeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
@@ -86,6 +93,7 @@ class LiquidGlassImeService : InputMethodService() {
     private var isDeleting = false
     private var toolbarView: LinearLayout? = null
     private var suggestionStrip: LinearLayout? = null
+    private var suggestionContainer: HorizontalScrollView? = null
     private val suggestionViews = mutableListOf<TextView>()
     private var lastRenderedSuggestions: List<KeyboardSuggestion> = emptyList()
 
@@ -140,53 +148,41 @@ class LiquidGlassImeService : InputMethodService() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(7), dp(8), dp(9))
-            background = glassPanelDrawable(dp(16), true)
-            elevation = dp(3).toFloat()
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = glassPanelDrawable(dp(18), true)
+            elevation = dp(5).toFloat()
         }
-
-        // Quick tools stay in one corner; microphone stays in the opposite corner.
-        // RTL mirrors the physical sides automatically for Arabic and English.
-        topBar.addView(makeActionButton("☷") {
+        val quickButton = makeActionButton("⠿") {
             isQuickSettingsVisible = !isQuickSettingsVisible
             setInputView(onCreateInputView())
-        }.apply { contentDescription = "الإعدادات السريعة والأدوات" },
-            LinearLayout.LayoutParams(dp(44), dp(42)))
-        topBar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val microphoneButton = makeActionButton("🎙") { launchVoiceInput() }.apply {
-            textSize = 19f
-            contentDescription = "الإملاء الصوتي"
-        }
-        topBar.addView(microphoneButton, LinearLayout.LayoutParams(dp(44), dp(42)))
-        topBar.layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-        toolbarView = topBar
-        root.addView(topBar)
-
+        }.apply { contentDescription = "الأدوات السريعة"; textSize = 21f }
+        topBar.addView(quickButton, LinearLayout.LayoutParams(dp(42), dp(40)))
         val suggestionScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(42)
-            ).apply { topMargin = dp(1); bottomMargin = dp(1) }
         }
         val suggestions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
             setPadding(dp(2), dp(1), dp(2), dp(1))
         }
         repeat(3) {
             val chip = makeActionButton("") { }
-            chip.visibility = View.INVISIBLE
-            suggestions.addView(chip, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)
-            ).apply { leftMargin = dp(3); rightMargin = dp(3) })
+            chip.visibility = View.GONE
+            chip.textSize = 12f
+            suggestions.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { leftMargin = dp(2); rightMargin = dp(2) })
             suggestionViews.add(chip)
         }
         suggestionScroll.addView(suggestions)
         suggestionStrip = suggestions
-        root.addView(suggestionScroll)
+        suggestionContainer = suggestionScroll
+        topBar.addView(suggestionScroll, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+        val microphoneButton = makeActionButton("🎙") { launchVoiceInput() }.apply { textSize = 19f; contentDescription = "الإملاء الصوتي" }
+        topBar.addView(microphoneButton, LinearLayout.LayoutParams(dp(42), dp(40)))
+        topBar.layoutDirection = if (currentLanguage.isArabic) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        toolbarView = topBar
+        root.addView(topBar)
 
         if (isQuickSettingsVisible) {
             root.addView(createQuickSettingsPanel())
@@ -453,11 +449,11 @@ class LiquidGlassImeService : InputMethodService() {
         }
         if (suggestions == lastRenderedSuggestions) return
         lastRenderedSuggestions = suggestions
-        strip.parent?.let { (it as? View)?.visibility = if (suggestions.isEmpty()) View.GONE else View.VISIBLE }
+        suggestionContainer?.visibility = if (suggestions.isEmpty()) View.GONE else View.VISIBLE
         suggestionViews.forEachIndexed { index, chip ->
             val suggestion = suggestions.getOrNull(index)
             chip.text = suggestion?.text.orEmpty()
-            chip.visibility = if (suggestion == null) View.INVISIBLE else View.VISIBLE
+            chip.visibility = if (suggestion == null) View.GONE else View.VISIBLE
             chip.setOnClickListener {
                 val selected = suggestions.getOrNull(index) ?: return@setOnClickListener
                 val connection = currentInputConnection ?: return@setOnClickListener
