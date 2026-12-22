@@ -67,6 +67,19 @@ class MainActivity : AppCompatActivity() {
             showLanguageDialog(languageStatus)
         }
         root.addView(languageButton)
+        root.addView(makeActionButton("نمط توزيع الكيبورد وشكل المفاتيح") {
+            val options = arrayOf("Google Style", "iPhone Style", "Samsung Style")
+            val styles = arrayOf("google", "ios", "samsung")
+            val selected = styles.indexOf(KeyboardPrefs.getKeyboardStyle(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("اختر النمط الأقرب لتعودك")
+                .setSingleChoiceItems(options, selected) { dialog, which ->
+                    KeyboardPrefs.setKeyboardStyle(this, styles[which])
+                    dialog.dismiss()
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
+        })
         root.addView(makeActionButton("تخصيص وظيفة زر اللغة") {
             val options = arrayOf("التبديل الفوري للغة التالية", "فتح قائمة اللغات")
             val selected = if (KeyboardPrefs.getLanguageButtonAction(this) == "picker") 1 else 0
