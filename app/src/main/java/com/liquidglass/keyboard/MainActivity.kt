@@ -33,6 +33,7 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 class MainActivity : AppCompatActivity() {
     private var livePreviewPanel: LinearLayout? = null
     private var livePreviewRows: LinearLayout? = null
+    private var livePreviewText: TextView? = null
     companion object { private const val REQUEST_AUDIO_PERMISSION = 741; private const val REQUEST_CLIPBOARD_IMAGE = 742; private const val REQUEST_MIC_SETTINGS = 743 }
     private val ink = Color.rgb(39, 21, 34)
     private val textPrimary = Color.rgb(245, 248, 255)
@@ -397,6 +398,17 @@ class MainActivity : AppCompatActivity() {
             textSize = 11f
             setPadding(0, dp(3), 0, dp(7))
         })
+        val sample = TextView(this).apply {
+            text = "اضغط على المفاتيح لتجربة شكل الكتابة هنا"
+            setTextColor(textSecondary)
+            textSize = 13f
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = cardBackground(14, false)
+            minHeight = dp(42)
+        }
+        panel.addView(sample, fullWidth().apply { bottomMargin = dp(8) })
+        livePreviewText = sample
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         panel.addView(rows, fullWidth())
         livePreviewPanel = panel
@@ -425,10 +437,14 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        listOf("⌫", "?123", "🌐", "English", "↵").forEachIndexed { index, label ->
+        listOf("⌫", "?123", "🌐", "space", "↵").forEachIndexed { index, label ->
             val weight = if (index == 3) 2.5f else 1f
             val key = TextView(this).apply {
-                text = if (index == 3) language.name else label
+                text = when (index) {
+                    3 -> language.name
+                    1 -> "?123"
+                    else -> label
+                }
                 gravity = Gravity.CENTER
                 textSize = if (index == 3) 9f else 12f
                 setTextColor(textPrimary)
@@ -438,6 +454,22 @@ class MainActivity : AppCompatActivity() {
                     true
                 )
                 backgroundTintList = android.content.res.ColorStateList.valueOf(tint)
+                isClickable = true
+                setOnClickListener {
+                    when (index) {
+                        0 -> {
+                            val current = livePreviewText?.text?.toString().orEmpty()
+                            if (current.isNotEmpty()) livePreviewText?.text = current.dropLast(1)
+                        }
+                        3 -> appendPreviewInput(" ")
+                        4 -> appendPreviewInput("\n")
+                        else -> android.widget.Toast.makeText(
+                            this@MainActivity,
+                            "ده تحكم تجريبي داخل المعاينة فقط.",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             }
             bottom.addView(key, LinearLayout.LayoutParams(0, keyHeight, weight).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -464,12 +496,24 @@ class MainActivity : AppCompatActivity() {
                 )
                 backgroundTintList = android.content.res.ColorStateList.valueOf(tint)
                 elevation = dp(1).toFloat()
+                isClickable = true
+                setOnClickListener { appendPreviewInput(label) }
             }
             row.addView(key, LinearLayout.LayoutParams(0, height, 1f).apply {
                 setMargins(dp(1), dp(2), dp(1), dp(2))
             })
         }
         parent.addView(row, fullWidth())
+    }
+
+    private fun appendPreviewInput(value: String) {
+        val sample = livePreviewText ?: return
+        val current = sample.text?.toString().orEmpty()
+        if (current == "اضغط على المفاتيح لتجربة شكل الكتابة هنا") {
+            sample.text = value
+        } else {
+            sample.append(value)
+        }
     }
 
     private fun launchClipboardImagePicker() {
