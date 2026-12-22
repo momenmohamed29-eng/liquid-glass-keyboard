@@ -122,8 +122,13 @@ class LiquidGlassImeService : InputMethodService() {
         lastRenderedSuggestions = emptyList()
         val alpha = KeyboardPrefs.getGlassOpacity(this).coerceIn(0, 140)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            window?.window?.setBackgroundBlurRadius(dp(KeyboardPrefs.getGlassBlur(this).coerceIn(0, 80)))
+            window?.window?.apply {
+                setBackgroundDrawable(ColorDrawable(0x330D0E10))
+                setBackgroundBlurRadius(dp(KeyboardPrefs.getGlassBlur(this@LiquidGlassImeService).coerceIn(0, 80)))
+                setBlurBehindRadius(dp(42))
+                addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND or android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                attributes = attributes.apply { dimAmount = 0.12f }
+            }
         }
         val keyHeightDp = KeyboardPrefs.getKeyHeightDp(this)
 
