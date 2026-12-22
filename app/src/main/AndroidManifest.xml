@@ -34,12 +34,12 @@
             android:name=".MainActivity"
             android:exported="true" />
 
-        <!-- 1. الأيقونة الافتراضية (Liquid Glass) -->
+        <!-- Default launcher uses the adaptive MOZERA brand icon. -->
         <activity-alias
             android:name=".IconGlass"
             android:enabled="true"
             android:exported="true"
-            android:icon="@drawable/ic_mozera_foreground"
+            android:icon="@mipmap/ic_launcher"
             android:label="MOZERA Keyboard"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -48,7 +48,7 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- 2. أيقونة داكنة -->
+        <!-- Coordinated dark and wine-accent launcher variants. -->
         <activity-alias
             android:name=".IconDark"
             android:enabled="false"
@@ -62,7 +62,6 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- 3. أيقونة نيون -->
         <activity-alias
             android:name=".IconNeon"
             android:enabled="false"

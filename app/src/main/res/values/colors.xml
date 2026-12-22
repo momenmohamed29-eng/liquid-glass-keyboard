@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="mozera_icon_background">#090D16</color>
+    <!-- Core MOZERA brand palette -->
+    <color name="mozera_icon_background">#19151D</color>
+    <color name="mozera_ink">#19151D</color>
+    <color name="mozera_ink_deep">#100E14</color>
+    <color name="mozera_plum">#342536</color>
+    <color name="mozera_wine">#552A3D</color>
+    <color name="mozera_wine_deep">#3D2434</color>
+    <color name="mozera_accent">#C65369</color>
+    <color name="mozera_accent_soft">#D87585</color>
+    <color name="mozera_glass_edge">#AEB7C2</color>
+    <color name="mozera_glass_highlight">#F1EEF3</color>
+    <color name="mozera_text_primary">#F4F0F5</color>
+    <color name="mozera_text_secondary">#C3BBC7</color>
 </resources>

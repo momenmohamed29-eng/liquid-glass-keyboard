@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.LiquidGlass" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:statusBarColor">#462336</item>
-        <item name="android:navigationBarColor">#291B30</item>
+        <item name="android:statusBarColor">@color/mozera_wine_deep</item>
+        <item name="android:navigationBarColor">@color/mozera_ink</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowBackground">@drawable/bg_liquid_glass_screen</item>
+        <item name="android:colorAccent">@color/mozera_accent</item>
     </style>
 </resources>

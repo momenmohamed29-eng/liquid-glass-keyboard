@@ -1,8 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#15171B" android:pathData="M18,18h72a10,10 0,0 1,10 10v52a10,10 0,0 1,-10 10h-72a10,10 0,0 1,-10 -10v-52a10,10 0,0 1,10 -10z"/>
-    <path android:fillColor="#00FFFFFF" android:strokeColor="#AEB4BD" android:strokeWidth="2" android:pathData="M18,18h72a10,10 0,0 1,10 10v52a10,10 0,0 1,-10 10h-72a10,10 0,0 1,-10 -10v-52a10,10 0,0 1,10 -10z"/>
-    <path android:fillColor="#F5F8FC" android:pathData="M25,72L25,36h10l19,24 19,-24h10v36h-11L72,52 54,74 36,52v20z"/>
-    <path android:fillColor="#F0445C" android:pathData="M75,72h11v4h-11z"/>
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- MOZERA monogram: a continuous glass ribbon forming an M. -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F1EEF3"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M28,72 L28,40 Q28,35 33,40 L54,61 L75,40 Q80,35 80,40 L80,72" />
+
+    <!-- Three restrained key/suggestion lights. -->
+    <path
+        android:fillColor="#AAB4C0"
+        android:pathData="M34,27a3,3 0,1 0,6 0a3,3 0,1 0,-6 0" />
+    <path
+        android:fillColor="#E5E1E8"
+        android:pathData="M51,25a3,3 0,1 0,6 0a3,3 0,1 0,-6 0" />
+    <path
+        android:fillColor="#C85A70"
+        android:pathData="M68,27a3,3 0,1 0,6 0a3,3 0,1 0,-6 0" />
+
+    <!-- A small cursor accent: the only vivid brand signal. -->
+    <path
+        android:fillColor="#D65B70"
+        android:pathData="M82,72a3.2,3.2 0,1 0,6.4 0a3.2,3.2 0,1 0,-6.4 0" />
 </vector>
