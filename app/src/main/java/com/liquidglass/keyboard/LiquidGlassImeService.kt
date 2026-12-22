@@ -31,6 +31,7 @@ import java.util.Locale
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
@@ -1705,17 +1706,81 @@ class LiquidGlassImeService : InputMethodService() {
             elevation = dp(1).toFloat()
             isClickable = true
             isFocusable = true
-            setOnLongClickListener {
-                showKeyAlternatives(this, text.toString())
+
+            val touchSlop = ViewConfiguration.get(this@LiquidGlassImeService).scaledTouchSlop
+            var downRawX = 0f
+            var downRawY = 0f
+            var lastRawX = 0f
+            var lastRawY = 0f
+            var longPressTriggered = false
+            var alternativePopup: KeyAlternativesPopup? = null
+            val longPressAction = Runnable {
+                if (isPressed) {
+                    longPressTriggered = true
+                    alternativePopup = showKeyAlternatives(this, text.toString())
+                    alternativePopup?.selectAt(lastRawX, lastRawY)
+                }
             }
-            setOnClickListener {
-                vibrateKey()
-                onClick()
+
+            setOnTouchListener { view, event ->
+                lastRawX = event.rawX
+                lastRawY = event.rawY
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downRawX = event.rawX
+                        downRawY = event.rawY
+                        longPressTriggered = false
+                        alternativePopup = null
+                        view.isPressed = true
+                        handler.removeCallbacks(longPressAction)
+                        handler.postDelayed(longPressAction, ViewConfiguration.getLongPressTimeout().toLong())
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (longPressTriggered) {
+                            alternativePopup?.selectAt(event.rawX, event.rawY)
+                        } else if (
+                            kotlin.math.abs(event.rawX - downRawX) > touchSlop ||
+                            kotlin.math.abs(event.rawY - downRawY) > touchSlop
+                        ) {
+                            handler.removeCallbacks(longPressAction)
+                            view.isPressed = false
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        handler.removeCallbacks(longPressAction)
+                        view.isPressed = false
+                        if (longPressTriggered) {
+                            alternativePopup?.finish(commitSelection = true)
+                            alternativePopup = null
+                        } else {
+                            val moved = kotlin.math.abs(event.rawX - downRawX) > touchSlop ||
+                                kotlin.math.abs(event.rawY - downRawY) > touchSlop
+                            if (!moved && event.x >= 0f && event.x < view.width &&
+                                event.y >= 0f && event.y < view.height
+                            ) {
+                                vibrateKey()
+                                onClick()
+                                view.performClick()
+                            }
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        handler.removeCallbacks(longPressAction)
+                        view.isPressed = false
+                        alternativePopup?.finish(commitSelection = false)
+                        alternativePopup = null
+                        true
+                    }
+                    else -> true
+                }
             }
         }
     }
 
-    private fun showKeyAlternatives(anchor: View, key: String): Boolean {
+    private fun showKeyAlternatives(anchor: View, key: String): KeyAlternativesPopup {
         val alternatives = when (key.lowercase()) {
             "ا" -> listOf("أ", "إ", "آ", "ٱ", "ء")
             "و" -> listOf("ؤ")
@@ -1788,24 +1853,29 @@ class LiquidGlassImeService : InputMethodService() {
                 } else emptyList()
             }
         }.distinct()
-        // Long-press always gives visible feedback. Keys without variants
-        // show the original character rather than silently doing nothing.
-        val popupChoices = alternatives.ifEmpty { listOf(key) }
+        // The original touch stream stays on the key after long-press. The popup
+        // therefore tracks that same finger in screen coordinates instead of
+        // waiting for a second tap on a popup button.
         val choices = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(5), dp(5), dp(5), dp(5))
             background = glassPanelDrawable(dp(14), true)
         }
-        lateinit var popup: PopupWindow
-        popupChoices.forEach { alternative ->
-            choices.addView(makeActionButton(alternative) {
-                commitKeyboardText(alternative)
-                popup.dismiss()
-            }, LinearLayout.LayoutParams(dp(42), dp(46)).apply {
-                leftMargin = dp(2)
-                rightMargin = dp(2)
-            })
+        val optionViews = popupChoices.map { alternative ->
+            TextView(this).apply {
+                text = alternative
+                textSize = 16f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                isClickable = false
+                background = GlassMaterial.surfaceStateDrawable(this@LiquidGlassImeService, 12, true)
+                choices.addView(this, LinearLayout.LayoutParams(dp(42), dp(46)).apply {
+                    leftMargin = dp(2)
+                    rightMargin = dp(2)
+                })
+            }
         }
         val choiceScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -1818,22 +1888,65 @@ class LiquidGlassImeService : InputMethodService() {
         val availableWidth = (parent.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) - dp(8)
         val popupWidth = minOf(dp(360), availableWidth).coerceAtLeast(dp(120))
         val popupHeight = dp(58)
-        popup = PopupWindow(choiceScroll, popupWidth, popupHeight, true).apply {
-            isOutsideTouchable = true
+        val popup = PopupWindow(choiceScroll, popupWidth, popupHeight, false).apply {
+            isTouchable = false
+            isOutsideTouchable = false
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             elevation = dp(12).toFloat()
             isClippingEnabled = true
         }
-        // Position the popup in the IME window above the exact pressed key.
-        // Absolute window coordinates avoid showAsDropDown's below-anchor fallback
-        // when the keyboard is close to the bottom edge of the screen.
         val location = IntArray(2)
         anchor.getLocationInWindow(location)
         val maxX = (parent.width - popupWidth - dp(4)).coerceAtLeast(dp(4))
         val x = (location[0] + (anchor.width - popupWidth) / 2).coerceIn(dp(4), maxX)
         val y = (location[1] - popupHeight - dp(8)).coerceAtLeast(dp(4))
         popup.showAtLocation(parent, Gravity.TOP or Gravity.LEFT, x, y)
-        return true
+        return KeyAlternativesPopup(popup, choiceScroll, optionViews) { selected ->
+            commitKeyboardText(selected)
+            vibrateKey()
+        }
+    }
+
+    private class KeyAlternativesPopup(
+        private val popup: PopupWindow,
+        private val scrollView: HorizontalScrollView,
+        private val options: List<TextView>,
+        private val onCommit: (String) -> Unit
+    ) {
+        private var selectedIndex = -1
+        private var finished = false
+
+        fun selectAt(rawX: Float, rawY: Float) {
+            if (finished || !popup.isShowing) return
+            val location = IntArray(2)
+            scrollView.getLocationOnScreen(location)
+            val localX = rawX - location[0] + scrollView.scrollX
+            val localY = rawY - location[1]
+            val nextIndex = options.indexOfFirst { option ->
+                localX >= option.left && localX < option.right &&
+                    localY >= option.top && localY < option.bottom
+            }
+            if (nextIndex == selectedIndex) return
+            if (selectedIndex in options.indices) {
+                options[selectedIndex].alpha = 0.72f
+                options[selectedIndex].scaleX = 1f
+                options[selectedIndex].scaleY = 1f
+            }
+            selectedIndex = nextIndex
+            if (selectedIndex in options.indices) {
+                options[selectedIndex].alpha = 1f
+                options[selectedIndex].scaleX = 1.12f
+                options[selectedIndex].scaleY = 1.12f
+            }
+        }
+
+        fun finish(commitSelection: Boolean) {
+            if (finished) return
+            finished = true
+            val selected = options.getOrNull(selectedIndex)?.text?.toString()
+            runCatching { popup.dismiss() }
+            if (commitSelection && !selected.isNullOrEmpty()) onCommit(selected)
+        }
     }
 
     // Layered gradients create a glass-like body, a soft top reflection,
