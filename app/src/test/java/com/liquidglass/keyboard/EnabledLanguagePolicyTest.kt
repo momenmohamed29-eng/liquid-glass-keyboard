@@ -15,6 +15,18 @@ class EnabledLanguagePolicyTest {
     }
 
     @Test
+    fun migrationDefaultsPreservePreviouslySelectedLanguageAndArabicProfile() {
+        assertEquals(
+            listOf("ar-EG", "en-US", "fr-FR", "ar-SA"),
+            EnabledLanguagePolicy.sanitize(
+                null,
+                available + "ar-SA",
+                listOf("ar-EG", "en-US", "fr-FR", "ar-SA")
+            )
+        )
+    }
+
+    @Test
     fun removesUnknownAndDuplicateIdsWithoutChangingSelectedOrder() {
         assertEquals(
             listOf("fr-FR", "ar-EG"),

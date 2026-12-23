@@ -84,7 +84,7 @@ object KeyboardPrefs {
         return EnabledLanguagePolicy.sanitize(
             saved?.split(","),
             KeyboardLanguages.all.map { it.id },
-            listOf("ar-EG", "en-US")
+            listOf("ar-EG", "en-US", getLanguageId(context), getLastArabicLanguageId(context))
         )
     }
 
