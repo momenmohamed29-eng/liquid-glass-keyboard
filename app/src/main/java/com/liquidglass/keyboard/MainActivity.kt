@@ -223,6 +223,25 @@ class MainActivity : AppCompatActivity() {
         appearance.addView(settingSwitch("اهتزاز خفيف عند الضغط", KeyboardPrefs.isHapticEnabled(this)) {
             KeyboardPrefs.setHapticEnabled(this, it)
         })
+        appearance.addView(actionButton("مدة الضغط المطوّل لإظهار الحروف البديلة", "⌛") {
+            val durations = intArrayOf(
+                LongPressDurationPolicy.USE_SYSTEM_DEFAULT, 350, 450, 550, 650, 800, 1000
+            )
+            val labels = arrayOf(
+                "حسب إعدادات النظام", "350 مللي ثانية", "450 مللي ثانية",
+                "550 مللي ثانية", "650 مللي ثانية", "800 مللي ثانية", "1000 مللي ثانية"
+            )
+            val selected = durations.indexOf(KeyboardPrefs.getLongPressDurationMs(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("مدة الضغط المطوّل")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    KeyboardPrefs.setLongPressDurationMs(this, durations[which])
+                    notifyKeyboardSettingsChanged()
+                    dialog.dismiss()
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
+        })
         root.addView(appearance)
 
         val tools = section("شريط الأدوات والاقتراحات", "اختيار الأدوات التي تظهر أعلى لوحة المفاتيح")
