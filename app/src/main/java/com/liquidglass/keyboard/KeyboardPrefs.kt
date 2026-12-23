@@ -31,6 +31,7 @@ object KeyboardPrefs {
     private const val KEY_VOICE_ENABLED = "voice_enabled"
     private const val KEY_PREFERRED_REFRESH_RATE = "preferred_refresh_rate"
     private const val KEY_LONG_PRESS_DURATION_MS = "long_press_duration_ms"
+    private const val KEY_AUTOMATIC_LANGUAGE_DETECTION = "automatic_language_detection"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -237,6 +238,13 @@ object KeyboardPrefs {
     fun setTranslationTarget(context: Context, target: String) {
         val safeTarget = target.takeIf { it == "auto" || it.matches(Regex("[a-z]{2,3}")) } ?: "auto"
         prefs(context).edit().putString(KEY_TRANSLATION_TARGET, safeTarget).apply()
+    }
+
+    fun isAutomaticLanguageDetectionEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTOMATIC_LANGUAGE_DETECTION, true)
+
+    fun setAutomaticLanguageDetectionEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTOMATIC_LANGUAGE_DETECTION, enabled).apply()
     }
 
     fun getLongPressDurationMs(context: Context): Int =

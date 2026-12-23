@@ -159,6 +159,11 @@ class MainActivity : AppCompatActivity() {
                     dialog.dismiss()
                 }.setNegativeButton("إغلاق", null).show()
         })
+        language.addView(settingSwitch("اكتشاف اللغة تلقائيًا أثناء الكتابة", KeyboardPrefs.isAutomaticLanguageDetectionEnabled(this)) {
+            KeyboardPrefs.setAutomaticLanguageDetectionEnabled(this, it)
+            notifyKeyboardSettingsChanged()
+        })
+        language.addView(infoRow("التبديل التلقائي", "يتعرّف MOZERA على الكلمات المكتملة فقط، ولا يبدّل التخطيط إلا عند ثقة مرتفعة. يعمل داخل حقول النص العادية، ويمكن إيقافه من هنا."))
         language.addView(settingSwitch("السحب على زر المسافة لتبديل اللغة", KeyboardPrefs.isSpaceSwipeLanguageEnabled(this)) {
             KeyboardPrefs.setSpaceSwipeLanguageEnabled(this, it)
         })

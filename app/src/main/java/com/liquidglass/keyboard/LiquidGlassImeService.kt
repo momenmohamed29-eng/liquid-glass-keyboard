@@ -27,6 +27,7 @@ import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.languageid.LanguageIdentifier
 import android.widget.EditText
 import java.util.Locale
 import android.view.Gravity
@@ -93,6 +94,16 @@ class LiquidGlassImeService : InputMethodService() {
                 }
             }
         }
+    }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        languageDetectionRequestId += 1
+        super.onStartInput(attribute, restarting)
+    }
+
+    override fun onFinishInput() {
+        languageDetectionRequestId += 1
+        super.onFinishInput()
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -185,6 +196,8 @@ class LiquidGlassImeService : InputMethodService() {
     private val suggestionViews = mutableListOf<TextView>()
     private var lastRenderedSuggestions: List<KeyboardSuggestion> = emptyList()
     private var suggestionRequestId = 0
+    private var languageIdentifier: LanguageIdentifier? = null
+    private var languageDetectionRequestId = 0
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
@@ -608,6 +621,19 @@ class LiquidGlassImeService : InputMethodService() {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
 
+        if (newSelStart > oldSelStart && !isTranslationPanelVisible &&
+            KeyboardPrefs.isAutomaticLanguageDetectionEnabled(this) &&
+            !isLanguageDetectionExcludedEditor()
+        ) {
+            val before = currentInputConnection?.getTextBeforeCursor(160, 0)?.toString().orEmpty()
+            val boundary = before.lastOrNull()
+            if (boundary != null && (boundary.isWhitespace() || boundary in ".,;:!?؟،")) {
+                LanguageDetectionPolicy.completedWord(before)?.let { word ->
+                    requestAutomaticLanguageDetection(word, before)
+                }
+            }
+        }
+
         // Learn only after a completed token boundary. Password and no-learning
         // fields are excluded by isSensitiveEditor(); personal identifiers have
         // their own explicit opt-in, separate from ordinary vocabulary learning.
@@ -630,6 +656,51 @@ class LiquidGlassImeService : InputMethodService() {
             }
         }
         updateSmartSuggestions()
+    }
+
+    private fun isLanguageDetectionExcludedEditor(): Boolean {
+        if (isAutocorrectExcludedEditor()) return true
+        val inputType = currentInputEditorInfo?.inputType ?: return true
+        return (inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT
+    }
+
+    private fun requestAutomaticLanguageDetection(word: String, expectedBefore: String) {
+        if (word.length < LanguageDetectionPolicy.MIN_WORD_LENGTH) return
+        val connection = currentInputConnection ?: return
+        val editor = currentInputEditorInfo ?: return
+        val requestId = ++languageDetectionRequestId
+        val identifier = languageIdentifier ?: LanguageIdentification.getClient().also {
+            languageIdentifier = it
+        }
+        identifier.identifyPossibleLanguages(word)
+            .addOnSuccessListener { identified ->
+                handler.post {
+                    if (requestId != languageDetectionRequestId ||
+                        currentInputConnection !== connection ||
+                        currentInputEditorInfo !== editor ||
+                        isTranslationPanelVisible ||
+                        isLanguageDetectionExcludedEditor()
+                    ) return@post
+                    val latestBefore = connection.getTextBeforeCursor(160, 0)?.toString().orEmpty()
+                    if (latestBefore != expectedBefore) return@post
+                    val targetId = LanguageDetectionPolicy.targetLanguageId(
+                        identified.map { LanguageDetectionCandidate(it.languageTag, it.confidence) },
+                        word,
+                        KeyboardPrefs.getEnabledLanguageIds(this),
+                        currentLanguage.id,
+                        KeyboardLanguages.all
+                    ) ?: return@post
+                    if (targetId == currentLanguage.id) return@post
+                    KeyboardPrefs.setLanguageId(this, targetId)
+                    isShiftActive = false
+                    isCapsLock = false
+                    isSymbolsLayout = false
+                    if (isInputViewShown) setInputView(onCreateInputView())
+                }
+            }
+            .addOnFailureListener {
+                // Language detection is optional; typing must remain unaffected on failure.
+            }
     }
 
     private fun isSensitiveEditor(): Boolean {
@@ -2823,6 +2894,9 @@ class LiquidGlassImeService : InputMethodService() {
         handler.removeCallbacks(deleteRunnable)
         activeTranslator?.close()
         activeTranslator = null
+        languageIdentifier?.close()
+        languageIdentifier = null
+        languageDetectionRequestId += 1
         liveTranslationController?.close()
         liveTranslationController = null
         stopInlineVoice(cancel = true)
