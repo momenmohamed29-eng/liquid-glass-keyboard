@@ -16,10 +16,11 @@ object LanguageDetectionPolicy {
     const val MIN_CONFIDENCE_MARGIN = 0.15f
 
     fun completedWord(textBeforeCursor: String): String? {
-        if (textBeforeCursor.isEmpty()) return null
-        val withoutBoundary = textBeforeCursor.dropLast(1)
-        return Regex("[\\p{L}\\p{M}]{${MIN_WORD_LENGTH},}$")
-            .find(withoutBoundary)?.value
+        val boundary = textBeforeCursor.lastOrNull() ?: return null
+        if (!boundary.isWhitespace() && boundary !in ".,;:!?؟،؛") return null
+        val word = textBeforeCursor.dropLast(1)
+            .takeLastWhile { Character.isLetter(it) || Character.getType(it) == Character.NON_SPACING_MARK.toInt() || Character.getType(it) == Character.COMBINING_SPACING_MARK.toInt() }
+        return word.takeIf { it.length >= MIN_WORD_LENGTH }
     }
 
     fun targetLanguageId(

@@ -19,6 +19,9 @@ class LanguageDetectionPolicyTest {
         assertEquals("bonjour", LanguageDetectionPolicy.completedWord("bonjour."))
         assertNull(LanguageDetectionPolicy.completedWord("the"))
         assertNull(LanguageDetectionPolicy.completedWord("hello"))
+        assertNull(LanguageDetectionPolicy.completedWord("hello-"))
+        assertEquals("hello", LanguageDetectionPolicy.completedWord("hello!"))
+        assertNull(LanguageDetectionPolicy.completedWord("abc "))
     }
 
     @Test

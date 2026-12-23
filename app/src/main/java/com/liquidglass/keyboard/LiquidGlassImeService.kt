@@ -2230,12 +2230,16 @@ class LiquidGlassImeService : InputMethodService() {
             var lastRawX = 0f
             var lastRawY = 0f
             var longPressTriggered = false
+            var touchCancelled = false
             var alternativePopup: KeyAlternativesPopup? = null
             val longPressAction = Runnable {
-                if (isPressed) {
-                    longPressTriggered = true
-                    alternativePopup = showKeyAlternatives(this, text.toString())
-                    alternativePopup?.selectAt(lastRawX, lastRawY)
+                if (isPressed && !touchCancelled) {
+                    val popup = showKeyAlternatives(this, text.toString())
+                    if (popup != null) {
+                        longPressTriggered = true
+                        alternativePopup = popup
+                        popup.selectAt(lastRawX, lastRawY)
+                    }
                 }
             }
 
@@ -2251,6 +2255,7 @@ class LiquidGlassImeService : InputMethodService() {
                         downRawX = event.rawX
                         downRawY = event.rawY
                         longPressTriggered = false
+                        touchCancelled = false
                         alternativePopup = null
                         view.isPressed = true
                         handler.removeCallbacks(longPressAction)
@@ -2263,8 +2268,18 @@ class LiquidGlassImeService : InputMethodService() {
                         handler.postDelayed(longPressAction, effectiveDuration.toLong())
                         true
                     }
+                    MotionEvent.ACTION_POINTER_DOWN -> {
+                        handler.removeCallbacks(longPressAction)
+                        alternativePopup?.finish(commitSelection = false)
+                        alternativePopup = null
+                        touchCancelled = true
+                        view.isPressed = false
+                        true
+                    }
                     MotionEvent.ACTION_MOVE -> {
-                        if (longPressTriggered) {
+                        if (touchCancelled) {
+                            true
+                        } else if (longPressTriggered) {
                             alternativePopup?.selectAt(event.rawX, event.rawY)
                         } else if (
                             kotlin.math.abs(event.rawX - downRawX) > touchSlop ||
@@ -2278,7 +2293,10 @@ class LiquidGlassImeService : InputMethodService() {
                     MotionEvent.ACTION_UP -> {
                         handler.removeCallbacks(longPressAction)
                         view.isPressed = false
-                        if (longPressTriggered) {
+                        if (touchCancelled) {
+                            touchCancelled = false
+                            true
+                        } else if (longPressTriggered) {
                             // Include the final finger position; ACTION_UP may be the first
                             // event received over an alternative after the last MOVE.
                             alternativePopup?.selectAt(event.rawX, event.rawY)
@@ -2297,6 +2315,7 @@ class LiquidGlassImeService : InputMethodService() {
                     }
                     MotionEvent.ACTION_CANCEL -> {
                         handler.removeCallbacks(longPressAction)
+                        touchCancelled = false
                         view.isPressed = false
                         alternativePopup?.finish(commitSelection = false)
                         alternativePopup = null
@@ -2308,7 +2327,7 @@ class LiquidGlassImeService : InputMethodService() {
         }
     }
 
-    private fun showKeyAlternatives(anchor: View, key: String): KeyAlternativesPopup {
+    private fun showKeyAlternatives(anchor: View, key: String): KeyAlternativesPopup? {
         val alternatives = when (key.lowercase()) {
             "ا" -> listOf("أ", "إ", "آ", "ٱ", "ء")
             "و" -> listOf("ؤ")
@@ -2381,6 +2400,7 @@ class LiquidGlassImeService : InputMethodService() {
                 } else emptyList()
             }
         }.distinct()
+        if (alternatives.isEmpty()) return null
         // The original touch stream stays on the key after long-press. The popup
         // therefore tracks that same finger in screen coordinates instead of
         // waiting for a second tap on a popup button.
