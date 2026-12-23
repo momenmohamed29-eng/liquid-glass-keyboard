@@ -13,6 +13,7 @@ object KeyboardPrefs {
     private const val KEY_LANGUAGE = "keyboard_language"
     private const val KEY_LAST_ARABIC_LANGUAGE = "last_arabic_language"
     private const val KEY_LANGUAGE_BUTTON_ACTION = "language_button_action"
+    private const val KEY_ENABLED_LANGUAGE_IDS = "enabled_language_ids"
     private const val KEY_SPACE_SWIPE_LANGUAGE = "space_swipe_language"
     private const val KEY_KEYBOARD_STYLE = "keyboard_style"
     private const val KEY_TOOLBAR_ACTIONS = "toolbar_actions"
@@ -77,6 +78,35 @@ object KeyboardPrefs {
 
     fun getLastArabicLanguageId(context: Context): String =
         prefs(context).getString(KEY_LAST_ARABIC_LANGUAGE, "ar-EG") ?: "ar-EG"
+
+    fun getEnabledLanguageIds(context: Context): List<String> {
+        val saved = prefs(context).getString(KEY_ENABLED_LANGUAGE_IDS, null)
+        return EnabledLanguagePolicy.sanitize(
+            saved?.split(","),
+            KeyboardLanguages.all.map { it.id },
+            listOf("ar-EG", "en-US")
+        )
+    }
+
+    fun setEnabledLanguageIds(context: Context, ids: List<String>) {
+        val enabled = EnabledLanguagePolicy.sanitize(
+            ids,
+            KeyboardLanguages.all.map { it.id },
+            listOf("ar-EG", "en-US")
+        )
+        val current = getLanguageId(context)
+        val editor = prefs(context).edit()
+            .putString(KEY_ENABLED_LANGUAGE_IDS, enabled.joinToString(","))
+        if (current !in enabled) {
+            editor.putString(KEY_LANGUAGE, enabled.first())
+            val replacement = KeyboardLanguages.find(enabled.first())
+            if (replacement.isArabic) editor.putString(KEY_LAST_ARABIC_LANGUAGE, replacement.id)
+        }
+        editor.apply()
+    }
+
+    fun getNextEnabledLanguageId(context: Context, currentId: String): String =
+        EnabledLanguagePolicy.next(currentId, getEnabledLanguageIds(context))
 
     // "switch" is the simple default; "picker" opens the full language list.
     fun getLanguageButtonAction(context: Context): String =

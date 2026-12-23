@@ -147,6 +147,7 @@ class MainActivity : AppCompatActivity() {
         }
         language.addView(languageStatus)
         language.addView(actionButton("إدارة لغات الكتابة", "🌐") { showLanguageDialog(languageStatus) })
+        language.addView(actionButton("تحديد اللغات المفعّلة للتبديل", "☑") { showEnabledLanguagesDialog(languageStatus) })
         language.addView(infoRow("تخطيط المفاتيح", "تخطيط MOZERA القياسي: QWERTY للإنجليزية وتخطيط عربي موحّد مع ثبات زر الحذف وزر اللغة. أزلنا ملفات التخطيط التجريبية غير المتناسقة."))
         language.addView(actionButton("وظيفة زر تبديل اللغة", "⇄") {
             val labels = arrayOf("التبديل الفوري للغة التالية", "فتح قائمة اللغات")
@@ -1001,7 +1002,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLanguageDialog(status: TextView) {
-        val languages = KeyboardLanguages.all
+        val languages = KeyboardPrefs.getEnabledLanguageIds(this)
+            .map { KeyboardLanguages.find(it) }
         val labels = languages.map { it.name }.toTypedArray()
         val selected = languages.indexOfFirst { it.id == KeyboardPrefs.getLanguageId(this) }.coerceAtLeast(0)
         AlertDialog.Builder(this).setTitle("اختر لغة الكتابة")
@@ -1012,6 +1014,32 @@ class MainActivity : AppCompatActivity() {
                 notifyKeyboardSettingsChanged()
                 dialog.dismiss()
             }.setNegativeButton("إغلاق", null).show()
+    }
+
+    private fun showEnabledLanguagesDialog(status: TextView) {
+        val languages = KeyboardLanguages.all
+        val labels = languages.map { it.name }.toTypedArray()
+        val selectedIds = KeyboardPrefs.getEnabledLanguageIds(this).toMutableSet()
+        val checked = BooleanArray(languages.size) { languages[it].id in selectedIds }
+        AlertDialog.Builder(this)
+            .setTitle("اللغات المتاحة لزر التبديل")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                if (isChecked) selectedIds.add(languages[which].id)
+                else selectedIds.remove(languages[which].id)
+            }
+            .setPositiveButton("حفظ") { _, _ ->
+                if (selectedIds.isEmpty()) {
+                    android.widget.Toast.makeText(this, "يجب تفعيل لغة واحدة على الأقل.", android.widget.Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                KeyboardPrefs.setEnabledLanguageIds(this, languages.map { it.id }.filter { it in selectedIds })
+                val active = KeyboardLanguages.find(KeyboardPrefs.getLanguageId(this))
+                status.text = "لغة الكتابة الحالية: ${active.name}"
+                applyPreviewButtonPlacement()
+                notifyKeyboardSettingsChanged()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun showToolbarCustomizer() {

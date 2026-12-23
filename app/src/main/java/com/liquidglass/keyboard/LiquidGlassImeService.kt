@@ -2568,11 +2568,7 @@ class LiquidGlassImeService : InputMethodService() {
     }
 
     private fun switchPrimaryLanguage() {
-        val nextId = if (currentLanguage.isArabic) {
-            "en-US"
-        } else {
-            KeyboardPrefs.getLastArabicLanguageId(this)
-        }
+        val nextId = KeyboardPrefs.getNextEnabledLanguageId(this, currentLanguage.id)
         KeyboardPrefs.setLanguageId(this, nextId)
         isShiftActive = false
         isCapsLock = false
