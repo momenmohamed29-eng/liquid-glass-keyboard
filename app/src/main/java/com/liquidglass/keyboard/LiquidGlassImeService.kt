@@ -448,9 +448,33 @@ class LiquidGlassImeService : InputMethodService() {
                     view.isPressed = true
                     true
                 }
+                MotionEvent.ACTION_MOVE -> {
+                    if (spacePointerId != MotionEvent.INVALID_POINTER_ID &&
+                        KeyboardPrefs.isSpaceSwipeLanguageEnabled(this)
+                    ) {
+                        val distance = event.rawX - spaceDownX
+                        if (kotlin.math.abs(distance) >= dp(18)) {
+                            val swipeLeft = distance < 0f
+                            val targetId = EnabledLanguagePolicy.swipeTarget(
+                                currentLanguage.id,
+                                KeyboardPrefs.getEnabledLanguageIds(this),
+                                swipeLeft
+                            )
+                            val localeHint = KeyboardLanguages.find(targetId).localeTag.uppercase(Locale.ROOT)
+                            spaceBtn.text = if (swipeLeft) "$localeHint ←" else "→ $localeHint"
+                            spaceBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
+                        } else {
+                            spaceBtn.text = spacebarContent
+                            spaceBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                        }
+                    }
+                    true
+                }
                 MotionEvent.ACTION_POINTER_DOWN -> {
                     // Multi-touch gestures must not accidentally insert a space.
                     spacePointerId = MotionEvent.INVALID_POINTER_ID
+                    spaceBtn.text = spacebarContent
+                    spaceBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
                     view.isPressed = false
                     true
                 }
@@ -467,18 +491,29 @@ class LiquidGlassImeService : InputMethodService() {
                         if (KeyboardPrefs.isSpaceSwipeLanguageEnabled(this) &&
                             kotlin.math.abs(distance) >= dp(42)
                         ) {
-                            switchPrimaryLanguage()
+                            // Left advances; right moves back through enabled languages.
+                            switchPrimaryLanguage(swipeLeft = distance < 0f)
                         } else if (insideKey) {
+                            spaceBtn.text = spacebarContent
+                            spaceBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
                             // Route ordinary taps through the key's click handler.
                             // This preserves one consistent path for haptics,
                             // translation-composer input, and the real editor.
                             view.performClick()
+                        } else {
+                            spaceBtn.text = spacebarContent
+                            spaceBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
                         }
+                    } else {
+                        spaceBtn.text = spacebarContent
+                        spaceBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     spacePointerId = MotionEvent.INVALID_POINTER_ID
+                    spaceBtn.text = spacebarContent
+                    spaceBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
                     view.isPressed = false
                     true
                 }
@@ -2567,8 +2602,13 @@ class LiquidGlassImeService : InputMethodService() {
         }
     }
 
-    private fun switchPrimaryLanguage() {
-        val nextId = KeyboardPrefs.getNextEnabledLanguageId(this, currentLanguage.id)
+    private fun switchPrimaryLanguage(swipeLeft: Boolean? = null) {
+        val enabledIds = KeyboardPrefs.getEnabledLanguageIds(this)
+        val nextId = if (swipeLeft == null) {
+            KeyboardPrefs.getNextEnabledLanguageId(this, currentLanguage.id)
+        } else {
+            EnabledLanguagePolicy.swipeTarget(currentLanguage.id, enabledIds, swipeLeft)
+        }
         KeyboardPrefs.setLanguageId(this, nextId)
         isShiftActive = false
         isCapsLock = false

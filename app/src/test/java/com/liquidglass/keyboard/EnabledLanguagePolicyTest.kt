@@ -55,4 +55,24 @@ class EnabledLanguagePolicyTest {
     fun emptyEnabledListDoesNotInventLanguage() {
         assertEquals("en-US", EnabledLanguagePolicy.next("en-US", emptyList()))
     }
+
+    @Test
+    fun leftSwipeAdvancesAndRightSwipeMovesBack() {
+        val enabled = listOf("ar-EG", "en-US", "fr-FR")
+        assertEquals("en-US", EnabledLanguagePolicy.swipeTarget("ar-EG", enabled, swipeLeft = true))
+        assertEquals("fr-FR", EnabledLanguagePolicy.swipeTarget("ar-EG", enabled, swipeLeft = false))
+    }
+
+    @Test
+    fun swipeDirectionWrapsAtBothEnds() {
+        val enabled = listOf("ar-EG", "en-US", "fr-FR")
+        assertEquals("ar-EG", EnabledLanguagePolicy.swipeTarget("fr-FR", enabled, swipeLeft = true))
+        assertEquals("fr-FR", EnabledLanguagePolicy.swipeTarget("ar-EG", enabled, swipeLeft = false))
+    }
+
+    @Test
+    fun swipeWithUnknownCurrentLanguageFallsBackToFirstEnabled() {
+        assertEquals("fr-FR", EnabledLanguagePolicy.swipeTarget("unknown", listOf("fr-FR", "de-DE"), swipeLeft = false))
+    }
 }
+

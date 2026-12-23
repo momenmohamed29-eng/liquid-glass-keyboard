@@ -18,10 +18,18 @@ object EnabledLanguagePolicy {
         return availableIds.firstOrNull()?.let(::listOf).orEmpty()
     }
 
-    fun next(currentId: String, enabledIds: List<String>): String {
+    fun next(currentId: String, enabledIds: List<String>): String =
+        swipeTarget(currentId, enabledIds, swipeLeft = true)
+
+    /**
+     * A left swipe advances through the enabled sequence; a right swipe moves
+     * backwards. A language outside the sequence falls back to its first item.
+     */
+    fun swipeTarget(currentId: String, enabledIds: List<String>, swipeLeft: Boolean): String {
         if (enabledIds.isEmpty()) return currentId
         val currentIndex = enabledIds.indexOf(currentId)
-        return if (currentIndex < 0) enabledIds.first()
-        else enabledIds[(currentIndex + 1) % enabledIds.size]
+        if (currentIndex < 0) return enabledIds.first()
+        val offset = if (swipeLeft) 1 else -1
+        return enabledIds[(currentIndex + offset + enabledIds.size) % enabledIds.size]
     }
 }
