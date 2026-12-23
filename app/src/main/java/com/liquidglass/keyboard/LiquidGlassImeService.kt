@@ -2254,7 +2254,7 @@ class LiquidGlassImeService : InputMethodService() {
                         alternativePopup = null
                         view.isPressed = true
                         handler.removeCallbacks(longPressAction)
-                        val configuredDuration = KeyboardPrefs.getLongPressDurationMs(this)
+                        val configuredDuration = KeyboardPrefs.getLongPressDurationMs(this@LiquidGlassImeService)
                         val effectiveDuration = if (configuredDuration == LongPressDurationPolicy.USE_SYSTEM_DEFAULT) {
                             ViewConfiguration.getLongPressTimeout()
                         } else {
