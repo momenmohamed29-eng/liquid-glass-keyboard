@@ -703,7 +703,11 @@ class MainActivity : AppCompatActivity() {
                         "enter" -> appendPreviewInput("\n")
                         "emoji" -> appendPreviewInput("🙂")
                         "language" -> {
-                            livePreviewLanguageId = if (language.isArabic) "en-US" else "ar-EG"
+                            val currentPreviewLanguageId = livePreviewLanguageId ?: language.id
+                            livePreviewLanguageId = KeyboardPrefs.getNextEnabledLanguageId(
+                                this@MainActivity,
+                                currentPreviewLanguageId
+                            )
                             refreshLiveKeyboardPreview()
                         }
                         "symbols" -> android.widget.Toast.makeText(
